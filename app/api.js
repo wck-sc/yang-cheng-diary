@@ -27,14 +27,27 @@ const CoupleApi = (() => {
       throw new Error("短信与双人同步服务尚未配置");
     }
     const active = session();
-    const response = await fetch(`${base}${path}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...(active?.token ? { Authorization: `Bearer ${active.token}` } : {}),
-        ...(options.headers || {}),
-      },
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    let response;
+    try {
+      response = await fetch(`${base}${path}`, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          ...(active?.token ? { Authorization: `Bearer ${active.token}` } : {}),
+          ...(options.headers || {}),
+        },
+      });
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        throw new Error("短信服务响应超时，请检查网络后重试");
+      }
+      throw new Error("无法连接云端服务，请检查手机网络后重试");
+    } finally {
+      clearTimeout(timeout);
+    }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       throw new Error(payload.message || payload.error || "服务请求失败");

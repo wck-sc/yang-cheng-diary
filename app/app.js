@@ -137,6 +137,8 @@ let ui = {
   otpSent: false,
   otpPhone: "",
   otpCooldown: 0,
+  otpSending: false,
+  otpError: "",
   photoMedia: null,
   photoPreviewUrl: "",
   recordDraft: null,
@@ -645,7 +647,9 @@ function render() {
       break;
   }
 
-  screenRoot.className = `screen ${MAIN_SCREENS.has(state.screen) ? "" : "no-dock"}`;
+  screenRoot.className = `screen ${MAIN_SCREENS.has(state.screen) ? "" : "no-dock"} ${
+    publicScreens.has(state.screen) ? "auth-screen" : ""
+  }`;
   screenRoot.innerHTML = `<div class="view">${html}</div>`;
   applyTheme();
   renderDock();
@@ -678,6 +682,11 @@ function welcomeView() {
 function loginView() {
   const joining = ui.authMode === "join";
   const cooldown = ui.otpCooldown > 0;
+  const otpBusy = cooldown || ui.otpSending;
+  const otpMessage = ui.otpSending
+    ? "正在连接短信服务，请稍候…"
+    : ui.otpError ||
+      (ui.otpSent ? `验证码已发送至 ${ui.otpPhone}` : "验证码会发送到你填写的手机号");
   return `${pageHead("登录", "welcome")}
   <div class="view">
     <p class="eyebrow">安全验证</p>
@@ -705,14 +714,25 @@ function loginView() {
         <div class="otp-row">
           <input id="code" name="code" class="input" inputmode="numeric"
             autocomplete="one-time-code" maxlength="6" placeholder="6 位短信验证码" required />
-          <button class="button otp-send-button ${cooldown ? "disabled" : ""}" type="button"
-            data-action="send-code" ${cooldown ? "disabled" : ""}>
-            ${cooldown ? `${ui.otpCooldown}s 后重发` : "发送验证码"}
+          <button class="button otp-send-button ${otpBusy ? "disabled" : ""} ${
+            ui.otpSending ? "sending" : ""
+          }" type="button" data-action="send-code" ${otpBusy ? "disabled" : ""}>
+            ${
+              ui.otpSending
+                ? "发送中…"
+                : cooldown
+                  ? `${ui.otpCooldown}s 后重发`
+                  : ui.otpError
+                    ? "重新发送"
+                    : "发送验证码"
+            }
           </button>
         </div>
       </div>
-      <div id="otp-status" class="otp-status ${ui.otpSent ? "show" : ""}">
-        ${ui.otpSent ? `验证码已发送至 ${escapeHtml(ui.otpPhone)}` : "验证码会发送到你填写的手机号"}
+      <div id="otp-status" class="otp-status ${
+        ui.otpSending || ui.otpSent || ui.otpError ? "show" : ""
+      } ${ui.otpError ? "error" : ""}" aria-live="polite">
+        ${escapeHtml(otpMessage)}
       </div>
       <button class="button full" type="submit">${joining ? "验证并加入空间" : "验证并继续"}</button>
       <p class="login-security-note">
@@ -1484,7 +1504,7 @@ function usView() {
       ${settingsRow("bell", "通知与提醒", "伴侣动态 · 免打扰", "notifications")}
       ${settingsRow("us", "隐私与数据", "应用锁 · 导出 · 解绑", "privacy")}
       ${settingsRow("palette", "主题与外观", "主题配色 · 自定义背景", "appearance")}
-      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.0")}
+      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.1")}
     </div>
     <p class="faint" style="text-align:center;font-size:9px;line-height:1.6">
       数据只属于你们两个人。没有公开主页，也不会给第三个人看。
@@ -1732,11 +1752,12 @@ function startOtpCooldown(seconds = 60) {
     if (ui.otpCooldown <= 0) {
       clearInterval(startOtpCooldown.timer);
       button.disabled = false;
-      button.classList.remove("disabled");
+      button.classList.remove("disabled", "sending");
       button.textContent = "重新发送";
       return;
     }
     button.disabled = true;
+    button.classList.remove("sending");
     button.classList.add("disabled");
     button.textContent = `${ui.otpCooldown}s 后重发`;
     ui.otpCooldown -= 1;
@@ -1753,19 +1774,44 @@ async function sendLoginCode() {
     phoneInput?.focus();
     return;
   }
-  if (!PREVIEW_MODE) {
-    try {
-      await CoupleApi.sendCode(phone);
-    } catch (error) {
-      showToast(error.message || "验证码发送失败");
-      return;
-    }
+  if (ui.otpSending || ui.otpCooldown > 0) return;
+
+  ui.otpSending = true;
+  ui.otpError = "";
+  const button = document.querySelector("[data-action='send-code']");
+  if (button) {
+    button.disabled = true;
+    button.classList.add("disabled", "sending");
+    button.textContent = "发送中…";
   }
+  updateOtpStatus("正在连接短信服务，请稍候…");
+  document.getElementById("otp-status")?.classList.remove("error");
+
+  try {
+    if (!PREVIEW_MODE) await CoupleApi.sendCode(phone);
+  } catch (error) {
+    const message = error?.message || "验证码发送失败，请检查网络后稍后重试";
+    ui.otpSending = false;
+    ui.otpError = message;
+    if (button) {
+      button.disabled = false;
+      button.classList.remove("disabled", "sending");
+      button.textContent = "重新发送";
+    }
+    updateOtpStatus(message);
+    document.getElementById("otp-status")?.classList.add("error");
+    showToast(message);
+    return;
+  }
+
+  ui.otpSending = false;
+  ui.otpError = "";
   ui.otpSent = true;
   ui.otpPhone = phone;
   state.profile.phone = phone;
   saveState();
   updateOtpStatus(`验证码已发送至 ${phone}`);
+  document.getElementById("otp-status")?.classList.remove("error");
   startOtpCooldown();
 }
 
@@ -2120,6 +2166,8 @@ document.addEventListener("click", (event) => {
       ui.authMode = actionEl.dataset.mode === "join" ? "join" : "create";
       ui.otpSent = false;
       ui.otpPhone = "";
+      ui.otpSending = false;
+      ui.otpError = "";
       render();
       break;
     case "send-code":
@@ -2381,6 +2429,8 @@ document.addEventListener("click", (event) => {
           otpSent: false,
           otpPhone: "",
           otpCooldown: 0,
+          otpSending: false,
+          otpError: "",
           photoMedia: null,
           photoPreviewUrl: "",
           recordDraft: null,
@@ -2780,7 +2830,7 @@ function exportData() {
     {
       exportedAt: new Date().toISOString(),
       app: "羊子和橙子的日记",
-      version: "2.2.0",
+      version: "2.2.1",
       data: state,
     },
     null,
