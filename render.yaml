@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: yang-cheng-diary-api
+    runtime: node
+    plan: starter
+    rootDir: server
+    buildCommand: ""
+    startCommand: node index.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: CORS_ORIGIN
+        value: https://wck-sc.github.io
+      - key: SMS_PROVIDER
+        value: aliyun
+      - key: SMS_CODE_SECRET
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: ALIYUN_ACCESS_KEY_ID
+        sync: false
+      - key: ALIYUN_ACCESS_KEY_SECRET
+        sync: false
+      - key: ALIYUN_SMS_SIGN_NAME
+        sync: false
+      - key: ALIYUN_SMS_TEMPLATE_CODE
+        sync: false
+    disk:
+      name: yang-cheng-diary-data
+      mountPath: /opt/render/project/src/server/data
+      sizeGB: 1

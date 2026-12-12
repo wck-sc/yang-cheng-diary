@@ -1,0 +1,11 @@
+{
+  "name": "yang-cheng-diary-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
