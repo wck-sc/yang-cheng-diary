@@ -1,0 +1,24 @@
+name = "yang-cheng-diary-api"
+main = "worker.js"
+account_id = "0d2688077ceaae63ff8bafa8c366627d"
+compatibility_date = "2026-12-12"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yang-cheng-diary"
+database_id = "8603f5f6-f52f-4331-8809-5ecaa513135e"
+
+[[kv_namespaces]]
+binding = "MEDIA"
+id = "6491c52a0e4f439fb05c942b02c1d3a7"
+
+[vars]
+CORS_ORIGIN = "*"
+ALIYUN_SMS_SIGN_NAME = "恒创联众"
+ALIYUN_SMS_TEMPLATE_CODE = "100001"
+ALIYUN_SMS_TEMPLATE_PARAM = '{"code":"##code##","min":"5"}'
+ALIYUN_SMS_SCHEME_NAME = ""
+
+# Add these as encrypted production secrets in the Cloudflare dashboard:
+# ALIYUN_ACCESS_KEY_ID
+# ALIYUN_ACCESS_KEY_SECRET

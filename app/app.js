@@ -1,5 +1,11 @@
 const STORAGE_KEY = "yang-cheng-diary-v1";
 const ANDROID_LOCAL = "file:";
+const PREVIEW_MODE =
+  ["127.0.0.1", "localhost"].includes(location.hostname) &&
+  new URLSearchParams(location.search).has("preview");
+const MEDIA_DB_NAME = "yang-cheng-diary-media";
+const MEDIA_STORE = "media";
+const mediaUrlCache = new Map();
 
 const ICONS = {
   home: `
@@ -44,6 +50,35 @@ const ICONS = {
     <path d="M12 3.4c2.4 3.2 5.6 6.3 5.6 10a5.6 5.6 0 1 1-11.2 0c0-3.7 3.2-6.8 5.6-10Z"/>
     <path d="M9.4 14.2c.2 1.4 1.1 2.3 2.5 2.7"/>`,
   chevron: `<path d="m9 5.5 6.5 6.5L9 18.5"/>`,
+  more: `
+    <circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+    <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+    <circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/>`,
+  camera: `
+    <path d="M4.5 8.5h3l1.4-2h6.2l1.4 2h3A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V10a1.5 1.5 0 0 1 1.5-1.5Z"/>
+    <circle cx="12" cy="13.3" r="3.2"/>`,
+  image: `
+    <rect x="3.5" y="4.5" width="17" height="15" rx="3"/>
+    <circle cx="9" cy="9.5" r="1.5"/>
+    <path d="m5.5 17 4.6-4.5 3.2 3 2.4-2.2 2.8 3.7"/>`,
+  palette: `
+    <path d="M12 3.5a8.5 8.5 0 0 0 0 17h1.1a1.9 1.9 0 0 0 1.5-3.1 1.9 1.9 0 0 1 1.5-3.1h1.3a3.1 3.1 0 0 0 3.1-3.1A7.7 7.7 0 0 0 12 3.5Z"/>
+    <circle cx="8.2" cy="9" r=".9" fill="currentColor" stroke="none"/>
+    <circle cx="12" cy="7.3" r=".9" fill="currentColor" stroke="none"/>
+    <circle cx="15.8" cy="9.2" r=".9" fill="currentColor" stroke="none"/>`,
+  share: `
+    <circle cx="6" cy="12" r="2.3"/>
+    <circle cx="17.5" cy="6.5" r="2.3"/>
+    <circle cx="17.5" cy="17.5" r="2.3"/>
+    <path d="m8.1 10.9 7.2-3.3M8.1 13.1l7.2 3.3"/>`,
+  edit: `
+    <path d="m5 16.8-.8 3 3-.8L18.4 7.8a2.1 2.1 0 0 0-3-3L5 16.8Z"/>
+    <path d="m13.9 6.1 4 4"/>`,
+  trash: `
+    <path d="M5 7h14M9 7V4.5h6V7M7 7l.8 12h8.4L17 7"/>
+    <path d="M10 10.5v5M14 10.5v5"/>`,
+  close: `<path d="m6 6 12 12M18 6 6 18"/>`,
+  play: `<path d="m9 6.7 8 5.3-8 5.3V6.7Z"/>`,
 };
 
 const DOCK_ITEMS = [
@@ -61,6 +96,7 @@ const MAIN_SCREENS = new Set([
   "anniversaries",
   "plans",
   "us",
+  "appearance",
 ]);
 
 const SCREEN_DOCK = {
@@ -70,6 +106,7 @@ const SCREEN_DOCK = {
   anniversaries: 3,
   plans: 3,
   us: 4,
+  appearance: 4,
   new: 2,
 };
 
@@ -96,7 +133,14 @@ let ui = {
   calendarDate: new Date(now.getFullYear(), now.getMonth(), 1),
   selectedCalendarDate: todayIso,
   dailyIndex: 0,
-  photoData: null,
+  authMode: "create",
+  otpSent: false,
+  otpPhone: "",
+  otpCooldown: 0,
+  photoMedia: null,
+  photoPreviewUrl: "",
+  recordDraft: null,
+  editingPeriodId: null,
   searchQuery: "",
   navStack: [],
   sheet: null,
@@ -104,7 +148,10 @@ let ui = {
 
 const screenRoot = document.getElementById("screen");
 const dockRoot = document.getElementById("dock");
+const appFrame = document.querySelector(".app-frame");
+const backgroundPhoto = document.getElementById("background-photo");
 const photoPicker = document.getElementById("photo-picker");
+const backgroundPicker = document.getElementById("background-picker");
 const toastEl = document.getElementById("toast");
 
 function toIso(date) {
@@ -180,11 +227,14 @@ function createInitialState() {
     onboarded: false,
     screen: "welcome",
     profile: {
+      accountId: "",
+      spaceId: "",
       me: "羊子",
       partner: "橙子",
       phone: "",
+      partnerPhone: "",
       startDate: "2024-03-01",
-      inviteCode: "YANG · 2026",
+      inviteCode: "",
     },
     records: [
       {
@@ -278,6 +328,14 @@ function createInitialState() {
       periodLength: 5,
       shareWithPartner: true,
       symptoms: ["腹痛"],
+      records: [
+        {
+          id: "period-seed-1",
+          start: "2026-11-17",
+          end: "2026-11-21",
+          note: "腹痛，前两天比较明显",
+        },
+      ],
       care: [
         { done: true, text: "准备一杯热的红糖水" },
         { done: false, text: "把暖宝宝放进她的包里" },
@@ -294,6 +352,10 @@ function createInitialState() {
       lockScreenHide: true,
       appLock: true,
       privateByDefault: false,
+      theme: "porcelain",
+      backgroundMediaId: "",
+      backgroundUrl: "",
+      backgroundBlur: 16,
     },
     anniversaryChecklist: [
       { done: true, text: "订好那家想去的餐厅", owner: "羊子" },
@@ -320,8 +382,152 @@ function loadState() {
   }
 }
 
-function saveState() {
+function saveState(options = {}) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (options.skipSync || !state.profile.spaceId || !hasAuthenticatedSession()) return;
+  if (!CoupleApi.isConfigured()) return;
+  clearTimeout(saveState.syncTimer);
+  saveState.syncTimer = setTimeout(() => {
+    CoupleApi.updateSpace({
+      state,
+      profile: state.profile,
+      updatedAt: new Date().toISOString(),
+    }).catch(() => {});
+  }, 650);
+}
+
+function hasAuthenticatedSession() {
+  if (PREVIEW_MODE) return true;
+  try {
+    return Boolean(CoupleApi.session()?.token);
+  } catch {
+    return false;
+  }
+}
+
+function openMediaDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(MEDIA_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(MEDIA_STORE)) {
+        db.createObjectStore(MEDIA_STORE, { keyPath: "id" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveMediaBlob(blob, kind, name = "") {
+  const db = await openMediaDB();
+  const id = `media-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(MEDIA_STORE, "readwrite");
+    transaction.objectStore(MEDIA_STORE).put({
+      id,
+      blob,
+      kind,
+      name,
+      createdAt: new Date().toISOString(),
+    });
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+  db.close();
+  const media = { id, kind };
+  if (CoupleApi.isConfigured() && state.profile.spaceId) {
+    try {
+      const remote = await CoupleApi.uploadMedia(blob, kind, name);
+      media.remoteId = remote.id;
+      media.remoteUrl = remote.url;
+    } catch {
+      // Keep the local copy if cloud upload is temporarily unavailable.
+    }
+  }
+  return media;
+}
+
+async function getMediaBlob(id) {
+  if (!id) return null;
+  const db = await openMediaDB();
+  const record = await new Promise((resolve, reject) => {
+    const transaction = db.transaction(MEDIA_STORE, "readonly");
+    const request = transaction.objectStore(MEDIA_STORE).get(id);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return record?.blob || null;
+}
+
+async function mediaUrl(id) {
+  if (!id) return "";
+  if (mediaUrlCache.has(id)) return mediaUrlCache.get(id);
+  const blob = await getMediaBlob(id);
+  if (!blob) return "";
+  const url = URL.createObjectURL(blob);
+  mediaUrlCache.set(id, url);
+  return url;
+}
+
+function recordMediaMarkup(record, className = "", controls = false) {
+  if (record?.mediaUrl) {
+    if (record.mediaType === "video") {
+      return `<video class="${className}" src="${escapeHtml(record.mediaUrl)}"
+        ${controls ? "controls" : "autoplay muted loop"} playsinline preload="metadata"></video>`;
+    }
+    return `<img class="${className}" src="${escapeHtml(record.mediaUrl)}" alt="" />`;
+  }
+  if (record?.mediaId) {
+    if (record.mediaType === "video") {
+      return `<video class="${className}" data-media-id="${escapeHtml(record.mediaId)}"
+        ${controls ? "controls" : "autoplay muted loop"} playsinline preload="metadata"></video>`;
+    }
+    return `<img class="${className}" data-media-id="${escapeHtml(record.mediaId)}" alt="" />`;
+  }
+  if (record?.photo) {
+    return `<img class="${className}" src="${escapeHtml(record.photo)}" alt="" />`;
+  }
+  return "";
+}
+
+async function hydrateMediaElements() {
+  const elements = document.querySelectorAll("[data-media-id]");
+  for (const element of elements) {
+    const url = await mediaUrl(element.dataset.mediaId);
+    if (!url) continue;
+    if (element.hasAttribute("data-background-preview")) {
+      element.style.backgroundImage = `url("${url}")`;
+      continue;
+    }
+    element.src = url;
+    if (element.tagName === "VIDEO") element.load();
+  }
+}
+
+async function applyTheme() {
+  const theme = state.settings.theme || "porcelain";
+  appFrame.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme === "dusk" ? "dark" : "light";
+  backgroundPhoto.style.setProperty(
+    "--background-blur",
+    `${Number(state.settings.backgroundBlur || 0)}px`,
+  );
+  if (!state.settings.backgroundMediaId) {
+    if (state.settings.backgroundUrl) {
+      backgroundPhoto.style.backgroundImage = `url("${state.settings.backgroundUrl}")`;
+      backgroundPhoto.dataset.hasImage = "true";
+      return;
+    }
+    backgroundPhoto.style.backgroundImage = "";
+    backgroundPhoto.dataset.hasImage = "false";
+    return;
+  }
+  const url = await mediaUrl(state.settings.backgroundMediaId);
+  const imageUrl = state.settings.backgroundUrl || url;
+  backgroundPhoto.style.backgroundImage = imageUrl ? `url("${imageUrl}")` : "";
+  backgroundPhoto.dataset.hasImage = imageUrl ? "true" : "false";
 }
 
 function showToast(message) {
@@ -363,11 +569,15 @@ function pageHead(title, target = "home", subtitle = "") {
       <div style="font-size:13px;font-weight:600">${escapeHtml(title)}</div>
       ${subtitle ? `<div class="faint" style="font-size:9px;margin-top:2px">${escapeHtml(subtitle)}</div>` : ""}
     </div>
-    <button class="icon-button" data-action="toast" data-message="更多设置会放在下一个版本" aria-label="更多">···</button>
+    <button class="icon-button" data-action="open-page-menu" data-screen="${state.screen}" aria-label="更多">${iconMarkup("more")}</button>
   </header>`;
 }
 
 function render() {
+  const publicScreens = new Set(["welcome", "login"]);
+  if (!hasAuthenticatedSession() && !publicScreens.has(state.screen)) {
+    state.screen = "login";
+  }
   if (!state.onboarded) {
     state.screen =
       state.screen === "welcome" || !state.screen ? "welcome" : state.screen;
@@ -426,6 +636,9 @@ function render() {
     case "us":
       html = usView();
       break;
+    case "appearance":
+      html = appearanceView();
+      break;
     case "home":
     default:
       html = homeView();
@@ -434,8 +647,10 @@ function render() {
 
   screenRoot.className = `screen ${MAIN_SCREENS.has(state.screen) ? "" : "no-dock"}`;
   screenRoot.innerHTML = `<div class="view">${html}</div>`;
+  applyTheme();
   renderDock();
   bindDynamicUI();
+  hydrateMediaElements();
 }
 
 function welcomeView() {
@@ -452,33 +667,57 @@ function welcomeView() {
       <span class="pill">两人私密</span>
     </div>
     <div class="stack">
-      <button class="button full" data-action="navigate" data-target="login">开始我们的日记</button>
+      <button class="button full" data-action="navigate" data-target="login">手机号登录 / 注册</button>
       <p class="faint" style="text-align:center;font-size:10px;margin:0">
-        数据保存在本机 · Android 离线版
+        手机验证 · 双人绑定 · 私密空间
       </p>
     </div>
   </section>`;
 }
 
 function loginView() {
+  const joining = ui.authMode === "join";
+  const cooldown = ui.otpCooldown > 0;
   return `${pageHead("登录", "welcome")}
   <div class="view">
-    <p class="eyebrow">先找到彼此</p>
-    <h1 class="page-title">用手机号登录</h1>
-    <p class="muted" style="font-size:14px;line-height:1.65">
-      这是本地测试版，不会真的发送短信。登录后即可开始配置你们的共同空间。
+    <p class="eyebrow">安全验证</p>
+    <h1 class="page-title">${joining ? "加入你们的空间" : "创建我们的空间"}</h1>
+    <p class="muted login-lead">
+      手机号是你们共同空间的唯一身份凭证。验证码验证成功后，记录才会与该空间绑定。
     </p>
+    <div class="segmented auth-mode-switch">
+      <button type="button" data-action="auth-mode" data-mode="create" class="${joining ? "" : "active"}">第一次使用</button>
+      <button type="button" data-action="auth-mode" data-mode="join" class="${joining ? "active" : ""}">使用邀请码加入</button>
+    </div>
     <form id="login-form" class="glass-card form-card stack" style="margin-top:24px">
       <div class="field">
         <label for="phone">手机号</label>
-        <input id="phone" name="phone" class="input" inputmode="tel" placeholder="138 0000 2026" />
+        <input id="phone" name="phone" class="input" inputmode="tel" autocomplete="tel"
+          value="${escapeHtml(state.profile.phone || "")}" placeholder="请输入 11 位手机号" required />
       </div>
+      ${joining ? `<div class="field">
+        <label for="invite-code">伴侣邀请码</label>
+        <input id="invite-code" name="inviteCode" class="input invite-code-input"
+          maxlength="12" placeholder="输入她发给你的 8 位邀请码" required />
+      </div>` : ""}
       <div class="field">
         <label for="code">验证码</label>
-        <input id="code" name="code" class="input" inputmode="numeric" placeholder="本地版可留空" />
+        <div class="otp-row">
+          <input id="code" name="code" class="input" inputmode="numeric"
+            autocomplete="one-time-code" maxlength="6" placeholder="6 位短信验证码" required />
+          <button class="button otp-send-button ${cooldown ? "disabled" : ""}" type="button"
+            data-action="send-code" ${cooldown ? "disabled" : ""}>
+            ${cooldown ? `${ui.otpCooldown}s 后重发` : "发送验证码"}
+          </button>
+        </div>
       </div>
-      <button class="button full" type="submit">登录并继续</button>
-      <p class="faint" style="text-align:center;font-size:10px;margin:0">仅用于本机身份展示</p>
+      <div id="otp-status" class="otp-status ${ui.otpSent ? "show" : ""}">
+        ${ui.otpSent ? `验证码已发送至 ${escapeHtml(ui.otpPhone)}` : "验证码会发送到你填写的手机号"}
+      </div>
+      <button class="button full" type="submit">${joining ? "验证并加入空间" : "验证并继续"}</button>
+      <p class="login-security-note">
+        仅用于账号验证与情侣空间绑定，不会公开你的手机号。
+      </p>
     </form>
   </div>`;
 }
@@ -489,7 +728,7 @@ function setupView() {
     <p class="eyebrow">STEP 1 / 2</p>
     <h1 class="page-title">给彼此一个称呼</h1>
     <p class="muted" style="font-size:14px;line-height:1.65">
-      先写下你们的名字，再记住故事从哪一天开始。
+      先写下你们的名字和故事开始的那一天。之后会生成一枚邀请码，她验证手机号后即可加入。
     </p>
     <form id="setup-form" class="glass-card form-card stack" style="margin-top:20px">
       <div class="profile-grid">
@@ -506,7 +745,7 @@ function setupView() {
         <label for="start-date">在一起的日子</label>
         <input id="start-date" name="startDate" class="input" type="date" value="${escapeHtml(state.profile.startDate)}" />
       </div>
-      <button class="button full" type="submit">下一步：邀请她</button>
+      <button class="button full" type="submit">创建空间并生成邀请码</button>
     </form>
   </div>`;
 }
@@ -515,20 +754,26 @@ function inviteView() {
   return `${pageHead("邀请", "setup")}
   <div class="view">
     <p class="eyebrow">STEP 2 / 2</p>
-    <h1 class="page-title">把这里，交给她</h1>
+    <h1 class="page-title">把邀请码发给她</h1>
     <p class="muted" style="font-size:14px;line-height:1.65">
-      云端邀请将在正式联机版启用。现在可以先进入本地版体验完整页面和数据流。
+      她打开 App 后选择“使用邀请码加入”，验证自己的手机号并输入下方邀请码，就会进入同一个空间。
     </p>
-    <div class="glass-card form-card stack" style="margin-top:20px;text-align:center">
-      <div style="font-size:72px;line-height:1">⌁</div>
-      <div class="eyebrow">本地邀请码</div>
-      <div style="font-family:var(--number);font-size:24px;letter-spacing:0.08em">
+    <div class="glass-card form-card stack invite-card" style="margin-top:20px;text-align:center">
+      ${brandLogoMarkup("brand-logo invite-brand-logo")}
+      <div class="eyebrow">你们的专属邀请码</div>
+      <div class="invite-code-display">
         ${escapeHtml(state.profile.inviteCode)}
       </div>
-      <p class="faint" style="font-size:10px;margin:0">
-        线下告诉对方即可。正式联机版再启用二维码或邀请链接。
-      </p>
+      <div class="invite-actions">
+        <button class="button secondary" type="button" data-action="copy-invite">复制邀请码</button>
+        <button class="button" type="button" data-action="share-invite">分享给她</button>
+      </div>
       <button class="button full" data-action="complete-onboarding">进入我们的空间</button>
+    </div>
+    <div class="invite-steps glass-card">
+      <span><b>1</b>她下载并打开同一个 App</span>
+      <span><b>2</b>选择“使用邀请码加入”并完成手机号验证</span>
+      <span><b>3</b>输入邀请码后，你们会看到同一份记录</span>
     </div>
   </div>`;
 }
@@ -578,7 +823,7 @@ function homeView() {
   const memory = sortedRecords()[0];
   const period = periodStatus();
   return `<section class="view">
-    <header class="page-head" style="align-items:flex-start">
+    <header class="page-head home-page-head" style="align-items:flex-start">
       <div>
         <p class="eyebrow">${cnDate(new Date(), { weekday: "short" })}</p>
         <h1 class="page-title">今天也在一起</h1>
@@ -586,6 +831,7 @@ function homeView() {
       <div class="icon-row">
         <button class="icon-button" data-action="navigate" data-target="search" aria-label="搜索">${iconMarkup("search")}</button>
         <button class="icon-button" data-action="navigate" data-target="notifications" aria-label="通知">${iconMarkup("bell")}</button>
+        <button class="icon-button" data-action="open-page-menu" data-screen="home" aria-label="更多">${iconMarkup("more")}</button>
       </div>
     </header>
 
@@ -635,7 +881,9 @@ function memoryCardMarkup(record, compact = true) {
         <div class="memory-title">${escapeHtml(record.title)}</div>
         <div class="memory-excerpt">${compact ? "点击这张卡片，原位展开为完整回忆。" : escapeHtml(record.text)}</div>
       </div>
-      <div class="memory-thumb" ${record.photo ? `style="background-image:url('${escapeHtml(record.photo)}')"` : ""}></div>
+      <div class="memory-thumb">
+        ${recordMediaMarkup(record, "media-cover")}
+      </div>
     </div>
     <div class="memory-expanded">
       <div>
@@ -658,6 +906,7 @@ function timelineView() {
       <div class="icon-row">
         <button class="icon-button" data-action="navigate" data-target="search" aria-label="搜索">${iconMarkup("search")}</button>
         <button class="icon-button" data-action="navigate" data-target="anniversaries" aria-label="收藏">${iconMarkup("heart")}</button>
+        <button class="icon-button" data-action="open-page-menu" data-screen="timeline" aria-label="更多">${iconMarkup("more")}</button>
       </div>
     </header>
     <div class="segmented" style="margin-bottom:14px">
@@ -686,8 +935,9 @@ function timelineMemoryMarkup() {
 
 function recordCardMarkup(record) {
   return `<button class="glass-card spotlight-card record-card" data-action="open-record" data-id="${record.id}">
-    <span class="record-photo ${record.color} ${record.photo ? "has-image" : ""}"
-      ${record.photo ? `style="background-image:url('${escapeHtml(record.photo)}')"` : ""}></span>
+    <span class="record-photo ${record.color} ${record.photo || record.mediaId ? "has-image" : ""}">
+      ${recordMediaMarkup(record, "media-cover")}
+    </span>
     <span class="record-copy">
       <span class="record-date">${escapeHtml(record.date.slice(5).replace("-", " · "))}</span>
       <h3>${escapeHtml(record.title)}</h3>
@@ -708,11 +958,18 @@ function calendarView() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const recordDates = new Set(state.records.map((record) => record.date));
   const period = periodStatus();
-  const periodDays = new Set(
-    Array.from({ length: state.period.periodLength }, (_, index) =>
-      toIso(addDays(period.nextStart, index)),
-    ),
-  );
+  const periodDays = new Set();
+  (state.period.records || []).forEach((entry) => {
+    const length = entry.end
+      ? Math.max(1, diffDays(parseDate(entry.start), parseDate(entry.end)) + 1)
+      : state.period.periodLength;
+    Array.from({ length }, (_, index) => {
+      periodDays.add(toIso(addDays(entry.start, index)));
+    });
+  });
+  Array.from({ length: state.period.periodLength }, (_, index) => {
+    periodDays.add(toIso(addDays(period.nextStart, index)));
+  });
   const selectedRecords = state.records.filter(
     (record) => record.date === ui.selectedCalendarDate,
   );
@@ -730,6 +987,7 @@ function calendarView() {
       <div class="icon-row">
         <button class="icon-button" data-action="calendar-prev" aria-label="上个月">${iconMarkup("chevron", "back-chevron")}</button>
         <button class="icon-button" data-action="calendar-next" aria-label="下个月">${iconMarkup("chevron")}</button>
+        <button class="icon-button" data-action="open-page-menu" data-screen="calendar" aria-label="更多">${iconMarkup("more")}</button>
       </div>
     </header>
     <div class="segmented" style="margin-bottom:14px">
@@ -776,9 +1034,9 @@ function detailView() {
   if (!record) return emptyState("记录不存在", "返回时光重新选择。", "timeline");
   return `<section class="view">
     ${pageHead(record.title, "timeline")}
-    <div class="record-detail-hero ${record.color}">
-      <div class="photo"></div>
-      <div class="sun"></div>
+    <div class="record-detail-hero ${record.color} ${record.photo || record.mediaId ? "has-media" : ""}">
+      ${record.photo || record.mediaId ? recordMediaMarkup(record, "record-detail-media", true) : '<div class="photo"></div><div class="sun"></div>'}
+      <div class="media-gradient"></div>
       <span>${escapeHtml(record.date)} · ${escapeHtml(record.mood)}</span>
     </div>
     <div class="record-meta" style="margin:14px 0">
@@ -822,18 +1080,31 @@ function newRecordView() {
       <div class="glass-card form-card stack">
         <div class="field">
           <label for="record-title">标题</label>
-          <input class="input" id="record-title" name="title" placeholder="给今天起个名字" required />
+          <input class="input" id="record-title" name="title" value="${escapeHtml(ui.recordDraft?.title || "")}" placeholder="给今天起个名字" required />
         </div>
         <div class="field">
           <label for="record-text">今天发生了什么？</label>
-          <textarea class="textarea" id="record-text" name="text" placeholder="写下日常，或者只放一张照片也很好。" required></textarea>
+          <textarea class="textarea" id="record-text" name="text" placeholder="写下日常，或者只放一张照片也很好。" required>${escapeHtml(ui.recordDraft?.text || "")}</textarea>
         </div>
-        <div class="photo-grid">
-          <button type="button" class="photo-tile" data-action="pick-photo">
-            ${ui.photoData ? `<img src="${escapeHtml(ui.photoData)}" alt="已选择的照片">` : '<span style="font-size:26px;color:var(--apricot-deep)">＋</span>'}
+        <div class="media-uploader ${ui.photoMedia || ui.photoPreviewUrl ? "has-media" : ""}">
+          <button type="button" class="media-upload-trigger" data-action="pick-photo">
+            ${
+              ui.photoPreviewUrl
+                ? ui.photoMedia?.kind === "video"
+                  ? `<video class="media-upload-preview" src="${escapeHtml(ui.photoPreviewUrl)}" autoplay muted loop playsinline></video>`
+                  : `<img class="media-upload-preview" src="${escapeHtml(ui.photoPreviewUrl)}" alt="" />`
+                : `<span class="media-upload-empty">
+                    <span class="media-upload-icon">${iconMarkup("camera")}</span>
+                    <strong>添加照片或视频</strong>
+                    <small>会自动铺满画面并保持比例</small>
+                  </span>`
+            }
           </button>
-          <div class="photo-tile rose"></div>
-          <div class="photo-tile gold"></div>
+          ${
+            ui.photoMedia
+              ? `<button type="button" class="media-remove-button" data-action="remove-photo" aria-label="移除媒体">${iconMarkup("close")}</button>`
+              : ""
+          }
         </div>
         <input type="hidden" id="selected-tag" name="tag" value="${RECORD_TAGS[0]}" />
         <div class="mood-row">
@@ -845,13 +1116,13 @@ function newRecordView() {
         <div class="profile-grid">
           <div class="field">
             <label for="record-date">日期</label>
-            <input class="input" id="record-date" type="date" name="date" value="${todayIso}" />
+            <input class="input" id="record-date" type="date" name="date" value="${escapeHtml(ui.recordDraft?.date || todayIso)}" />
           </div>
           <div class="field">
             <label for="record-visibility">可见范围</label>
             <select class="select" id="record-visibility" name="visibility">
-              <option value="shared">双方可见</option>
-              <option value="private">仅自己可见</option>
+              <option value="shared" ${ui.recordDraft?.visibility === "private" ? "" : "selected"}>双方可见</option>
+              <option value="private" ${ui.recordDraft?.visibility === "private" ? "selected" : ""}>仅自己可见</option>
             </select>
           </div>
         </div>
@@ -873,7 +1144,10 @@ function anniversariesView() {
         <p class="eyebrow">把重要的日子提前放进心里</p>
         <h1 class="page-title">纪念日</h1>
       </div>
-      <button class="icon-button solid" data-action="add-anniversary" aria-label="添加纪念日">${iconMarkup("add")}</button>
+      <div class="icon-row">
+        <button class="icon-button solid" data-action="add-anniversary" aria-label="添加纪念日">${iconMarkup("add")}</button>
+        <button class="icon-button" data-action="open-page-menu" data-screen="anniversaries" aria-label="更多">${iconMarkup("more")}</button>
+      </div>
     </header>
     ${
       next
@@ -954,7 +1228,7 @@ function dailyView() {
             <strong>${escapeHtml(state.profile.partner)}</strong>
             <time>09:10</time>
           </div>
-          <p>${escapeHtml(answer?.partner || "她的回答会在正式联机版同步到这里。")}</p>
+          <p>${escapeHtml(answer?.partner || "她的回答会在手机号绑定完成后同步到这里。")}</p>
         </div>
       </div>
       <div class="chip-row" style="margin-top:14px">
@@ -990,7 +1264,10 @@ function plansView() {
         <p class="eyebrow">把“下次一起”变成具体的一天</p>
         <h1 class="page-title">我们的计划</h1>
       </div>
-      <button class="icon-button solid" data-action="add-plan" aria-label="添加计划">${iconMarkup("add")}</button>
+      <div class="icon-row">
+        <button class="icon-button solid" data-action="add-plan" aria-label="添加计划">${iconMarkup("add")}</button>
+        <button class="icon-button" data-action="open-page-menu" data-screen="plans" aria-label="更多">${iconMarkup("more")}</button>
+      </div>
     </header>
     <button class="next-plan spotlight-card" data-action="navigate" data-target="wish">
       <small>下一个共同计划</small>
@@ -1066,8 +1343,15 @@ function wishView() {
   </section>`;
 }
 
+function sortedPeriodRecords() {
+  return [...(state.period.records || [])].sort((a, b) =>
+    String(b.start).localeCompare(String(a.start)),
+  );
+}
+
 function periodStatus() {
-  const last = parseDate(state.period.lastStart);
+  const latest = sortedPeriodRecords()[0];
+  const last = parseDate(latest?.start || state.period.lastStart);
   let nextStart = addDays(last, state.period.cycleLength);
   const current = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (nextStart < current) {
@@ -1087,6 +1371,7 @@ function periodStatus() {
 
 function periodView() {
   const period = periodStatus();
+  const periodRecords = sortedPeriodRecords();
   return `<section class="view">
     ${pageHead("例假关怀", "home")}
     <p class="faint" style="text-align:center;font-size:10px;margin:-6px 0 12px">
@@ -1111,9 +1396,9 @@ function periodView() {
       </div>
     </div>
     <div class="quick-grid">
-      <button class="quick-item" data-action="period-start">
+      <button class="quick-item" data-action="add-period-record">
         <span class="quick-icon apricot">${iconMarkup("calendar")}</span>
-        <span class="quick-copy"><strong>记录今天</strong><small>这次从现在开始</small></span>
+        <span class="quick-copy"><strong>录入本月</strong><small>手动填写日期</small></span>
       </button>
       <button class="quick-item" data-action="symptom">
         <span class="quick-icon sky">${iconMarkup("drop")}</span>
@@ -1123,6 +1408,27 @@ function periodView() {
         <span class="quick-icon sage">${iconMarkup("bell")}</span>
         <span class="quick-copy"><strong>提醒设置</strong><small>${state.period.shareWithPartner ? "伴侣可收到" : "仅自己可见"}</small></span>
       </button>
+    </div>
+    <div class="section-head" style="margin-top:18px">
+      <h2>每月记录</h2>
+      <button class="button ghost" type="button" data-action="add-period-record">＋ 添加</button>
+    </div>
+    <div class="period-history-list">
+      ${
+        periodRecords.length
+          ? periodRecords
+              .map(
+                (entry) => `<div class="period-history-item">
+                  <button class="period-history-main" type="button" data-action="edit-period-record" data-id="${escapeHtml(entry.id)}">
+                    <span class="period-history-date">${cnDate(entry.start)}${entry.end ? ` — ${cnDate(entry.end)}` : ""}</span>
+                    <small>${escapeHtml(entry.note || "已手动记录")}</small>
+                  </button>
+                  <button class="period-history-delete" type="button" data-action="delete-period-record" data-id="${escapeHtml(entry.id)}" aria-label="删除本次记录">${iconMarkup("trash")}</button>
+                </div>`,
+              )
+              .join("")
+          : `<div class="period-history-empty">例假不规律时，可以在每次来临时手动补充日期。</div>`
+      }
     </div>
     <div class="section-head" style="margin-top:16px"><h2>今天可以照顾她</h2><span>共同关怀</span></div>
     <div class="glass-card form-card checklist" style="margin-top:10px">
@@ -1145,7 +1451,7 @@ function periodView() {
     <p class="faint" style="text-align:center;font-size:9px;line-height:1.5">
       记录仅作周期辅助，不替代医疗建议。
     </p>
-    <button class="button full" data-action="period-start" style="margin-top:10px">记录这次开始</button>
+    <button class="button full" data-action="add-period-record" style="margin-top:10px">手动录入本月经期</button>
   </section>`;
 }
 
@@ -1159,6 +1465,7 @@ function usView() {
       <div class="icon-row">
         <button class="icon-button" data-action="navigate" data-target="notifications">${iconMarkup("bell")}</button>
         <button class="icon-button" data-action="toast" data-message="已经是最喜欢的样子">${iconMarkup("heart")}</button>
+        <button class="icon-button" data-action="open-page-menu" data-screen="us" aria-label="更多">${iconMarkup("more")}</button>
       </div>
     </header>
     <div class="countdown-hero" style="min-height:158px;background:linear-gradient(125deg,#f5d7cf,#e5b8ac 58%,#aec7bb)">
@@ -1168,17 +1475,83 @@ function usView() {
       </div>
       <h2 style="color:var(--text);margin-top:16px">${escapeHtml(state.profile.me)} × ${escapeHtml(state.profile.partner)}</h2>
       <p style="color:var(--text-soft)">在一起 ${relationshipDays()} 天 · ${escapeHtml(state.profile.startDate.replaceAll("-", "."))}</p>
+      <button class="hero-edit-button" type="button" data-action="edit-relationship">
+        ${iconMarkup("edit")} 修改在一起日期
+      </button>
     </div>
     <div class="glass-card settings-list" style="margin-top:14px">
       ${settingsRow("drop", "例假与纪念日", "周期提醒 · 重要日子", "period")}
       ${settingsRow("bell", "通知与提醒", "伴侣动态 · 免打扰", "notifications")}
       ${settingsRow("us", "隐私与数据", "应用锁 · 导出 · 解绑", "privacy")}
-      ${settingsRow("calendar", "主题与外观", "白色玻璃 · 柔和圆角", "toast", "主题跟随系统设置")}
-      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "这一版是本地离线版")}
+      ${settingsRow("palette", "主题与外观", "主题配色 · 自定义背景", "appearance")}
+      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.0")}
     </div>
     <p class="faint" style="text-align:center;font-size:9px;line-height:1.6">
       数据只属于你们两个人。没有公开主页，也不会给第三个人看。
     </p>
+  </section>`;
+}
+
+function appearanceView() {
+  const themes = [
+    { id: "porcelain", name: "月白玻璃", note: "温润、干净、默认" },
+    { id: "sage", name: "雾霭青", note: "安静、自然、柔和" },
+    { id: "rose", name: "晨曦粉", note: "温柔、亲密、轻盈" },
+    { id: "ocean", name: "远山蓝", note: "清爽、克制、通透" },
+  ];
+  return `<section class="view">
+    ${pageHead("主题与外观", "us", "让空间更像你们自己")}
+    <div class="section-head"><h2>页面风格</h2><span>${themes.length} 套主题</span></div>
+    <div class="theme-grid">
+      ${themes
+        .map(
+          (theme) => `<button class="theme-option ${state.settings.theme === theme.id ? "active" : ""}"
+            type="button" data-action="select-theme" data-theme="${theme.id}">
+            <span class="theme-swatch theme-swatch-${theme.id}">
+              <i></i><i></i><i></i>
+            </span>
+            <span class="theme-option-copy">
+              <strong>${theme.name}</strong>
+              <small>${theme.note}</small>
+            </span>
+            ${state.settings.theme === theme.id ? `<span class="theme-check">✓</span>` : ""}
+          </button>`,
+        )
+        .join("")}
+    </div>
+
+    <div class="section-head" style="margin-top:24px"><h2>自定义背景</h2><span>自动适配全屏</span></div>
+    <div class="glass-card form-card background-settings">
+      <div class="background-preview ${state.settings.backgroundMediaId || state.settings.backgroundUrl ? "has-image" : ""}">
+        <div class="background-preview-image" ${
+          state.settings.backgroundUrl
+            ? `style="background-image:url('${escapeHtml(state.settings.backgroundUrl)}')"`
+            : state.settings.backgroundMediaId
+              ? `data-media-id="${escapeHtml(state.settings.backgroundMediaId)}" data-background-preview`
+              : ""
+        }></div>
+        <div class="background-preview-copy">
+          <strong>${state.settings.backgroundMediaId ? "已使用自定义照片" : "上传一张你们的照片"}</strong>
+          <small>照片会以 cover 模式铺满页面，并自动虚化处理。</small>
+        </div>
+      </div>
+      <div class="background-actions">
+        <button class="button secondary" type="button" data-action="pick-background">${iconMarkup("image")}选择照片</button>
+        ${
+          state.settings.backgroundMediaId || state.settings.backgroundUrl
+            ? `<button class="button ghost danger-text" type="button" data-action="remove-background">移除背景</button>`
+            : ""
+        }
+      </div>
+      <div class="blur-control">
+        <div class="section-head"><label for="background-blur">背景虚化</label><span id="background-blur-value">${state.settings.backgroundBlur}px</span></div>
+        <input id="background-blur" type="range" min="0" max="32" step="1" value="${state.settings.backgroundBlur}" />
+      </div>
+    </div>
+    <div class="notice" style="margin-top:14px">
+      <strong>媒体自动适配</strong><br />
+      记录中的照片和视频会按照预留区域自动裁切铺满，不再出现留白、脱框或比例错位。
+    </div>
   </section>`;
 }
 
@@ -1253,15 +1626,15 @@ function privacyView() {
         <span class="settings-copy"><strong>数据导出</strong><small>导出照片、文字、纪念日和计划</small></span>
         ${iconMarkup("chevron", "chevron")}
       </button>
-      <button class="settings-row" data-action="toast" data-message="解绑与注销将在正式联机版开放">
+      <button class="settings-row" data-action="unbind-space">
         <span class="settings-icon" style="background:rgba(200,116,125,.12)">${iconMarkup("drop")}</span>
         <span class="settings-copy"><strong>解绑后归属</strong><small>由创建者决定共同内容的保留方式</small></span>
         ${iconMarkup("chevron", "chevron")}
       </button>
     </div>
     <div class="notice" style="margin-top:14px">
-      <strong>本地离线版说明</strong><br />
-      双人账号、云端同步、推送提醒和应用锁会在后续正式版接入。安装本版不会上传任何记录。
+      <strong>账号与数据保护</strong><br />
+      手机号仅用于身份验证。共同空间中的数据只向已绑定的两位成员开放。
     </div>
     <button class="button secondary full" data-action="reset-app" style="margin-top:16px">
       清除本机数据并重新开始
@@ -1332,8 +1705,279 @@ function closeSheet() {
   ui.sheet = null;
 }
 
+function normalizePhone(value) {
+  return String(value || "").replace(/[\s-]/g, "");
+}
+
+function validPhone(value) {
+  return /^1[3-9]\d{9}$/.test(value) || /^\+\d{8,15}$/.test(value);
+}
+
+function updateOtpStatus(message, visible = true) {
+  const status = document.getElementById("otp-status");
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle("show", visible);
+}
+
+function startOtpCooldown(seconds = 60) {
+  clearInterval(startOtpCooldown.timer);
+  ui.otpCooldown = seconds;
+  const tick = () => {
+    const button = document.querySelector("[data-action='send-code']");
+    if (!button) {
+      clearInterval(startOtpCooldown.timer);
+      return;
+    }
+    if (ui.otpCooldown <= 0) {
+      clearInterval(startOtpCooldown.timer);
+      button.disabled = false;
+      button.classList.remove("disabled");
+      button.textContent = "重新发送";
+      return;
+    }
+    button.disabled = true;
+    button.classList.add("disabled");
+    button.textContent = `${ui.otpCooldown}s 后重发`;
+    ui.otpCooldown -= 1;
+  };
+  tick();
+  startOtpCooldown.timer = setInterval(tick, 1000);
+}
+
+async function sendLoginCode() {
+  const phoneInput = document.getElementById("phone");
+  const phone = normalizePhone(phoneInput?.value);
+  if (!validPhone(phone)) {
+    showToast("请输入有效的手机号");
+    phoneInput?.focus();
+    return;
+  }
+  if (!PREVIEW_MODE) {
+    try {
+      await CoupleApi.sendCode(phone);
+    } catch (error) {
+      showToast(error.message || "验证码发送失败");
+      return;
+    }
+  }
+  ui.otpSent = true;
+  ui.otpPhone = phone;
+  state.profile.phone = phone;
+  saveState();
+  updateOtpStatus(`验证码已发送至 ${phone}`);
+  startOtpCooldown();
+}
+
+function applySessionUser(user) {
+  if (!user) return;
+  state.profile.accountId = String(user.id || user.userId || "");
+  state.profile.phone = String(user.phone || state.profile.phone || "");
+  state.profile.spaceId = String(user.spaceId || "");
+  state.profile.partnerPhone = String(user.partnerPhone || "");
+}
+
+function applyRemoteSpace(space) {
+  if (!space) return;
+  state.profile.spaceId = String(space.id || state.profile.spaceId || "");
+  state.profile.inviteCode = String(space.inviteCode || state.profile.inviteCode || "");
+  if (space.state && typeof space.state === "object") {
+    state = {
+      ...state,
+      ...space.state,
+      profile: { ...state.profile, ...(space.state.profile || {}) },
+      period: { ...state.period, ...(space.state.period || {}) },
+      settings: { ...state.settings, ...(space.state.settings || {}) },
+    };
+  }
+}
+
+async function handleLogin(form) {
+  const data = new FormData(form);
+  const phone = normalizePhone(data.get("phone"));
+  const code = String(data.get("code") || "").trim();
+  const inviteCode = String(data.get("inviteCode") || "").trim().toUpperCase();
+  if (!validPhone(phone)) {
+    showToast("请输入有效的手机号");
+    return;
+  }
+  if (!/^\d{6}$/.test(code)) {
+    showToast("请输入 6 位短信验证码");
+    return;
+  }
+  if (ui.authMode === "join" && !inviteCode) {
+    showToast("请输入伴侣发给你的邀请码");
+    return;
+  }
+
+  const submit = form.querySelector("button[type='submit']");
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = "正在验证…";
+  }
+  try {
+    let result;
+    if (PREVIEW_MODE && !CoupleApi.isConfigured()) {
+      result = {
+        token: `preview-${Date.now()}`,
+        user: {
+          id: `preview-user-${phone.slice(-4)}`,
+          phone,
+          spaceId: ui.authMode === "join" ? "preview-space" : "",
+        },
+      };
+    } else {
+      result = await CoupleApi.verifyCode(phone, code);
+      CoupleApi.saveSession(result);
+    }
+    applySessionUser(result.user);
+
+    if (ui.authMode === "join") {
+      if (CoupleApi.isConfigured()) {
+        const joined = await CoupleApi.joinSpace(inviteCode);
+        applyRemoteSpace(joined.space || joined);
+      } else {
+        state.profile.inviteCode = inviteCode;
+        state.profile.spaceId = "preview-space";
+      }
+      state.onboarded = true;
+      state.screen = "home";
+      saveState();
+      render();
+      showToast("手机号验证成功，已经连接到共同空间");
+      return;
+    }
+
+    const existingSpace = result.space || result.user?.space;
+    if (existingSpace) {
+      applyRemoteSpace(existingSpace);
+      state.onboarded = true;
+      state.screen = "home";
+    } else {
+      state.onboarded = false;
+      state.screen = "setup";
+    }
+    saveState();
+    render();
+  } catch (error) {
+    showToast(error.message || "验证码校验失败");
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = ui.authMode === "join" ? "验证并加入空间" : "验证并继续";
+    }
+  }
+}
+
+function openPageMenu(screen = state.screen) {
+  const items = [];
+  if (screen === "login" || screen === "welcome") {
+    items.push(
+      { action: "toast", message: "验证码仅用于手机号归属验证", icon: "bell", title: "验证码说明", sub: "每条验证码都有时效与发送频率限制" },
+      { action: "toast", message: "手机号不会展示给第三个人", icon: "us", title: "隐私说明", sub: "手机号只用于登录与双人空间绑定" },
+    );
+  }
+  if (screen === "period") {
+    items.push(
+      { action: "add-period-record", icon: "calendar", title: "录入本月经期", sub: "手动补充开始与结束日期" },
+      { action: "toggle-period-share", icon: "bell", title: "伴侣提醒", sub: state.period.shareWithPartner ? "当前已开启" : "当前仅自己可见" },
+    );
+  }
+  if (screen === "detail") {
+    items.push(
+      { action: "edit-current-record", icon: "edit", title: "编辑这条记录", sub: "修改标题、日期和可见范围" },
+      { action: "delete-current-record", icon: "trash", title: "删除这条记录", sub: "删除后不可恢复", danger: true },
+    );
+  }
+  if (screen === "new") {
+    items.push(
+      { action: "save-record-draft", icon: "edit", title: "保存草稿", sub: "保留当前填写内容" },
+      { action: "clear-record-draft", icon: "trash", title: "清空内容", sub: "重新填写这一条", danger: true },
+    );
+  }
+  if (!["login", "welcome"].includes(screen)) {
+    items.push(
+      { action: "edit-relationship", icon: "heart", title: "修改在一起日期", sub: "更正纪念日与天数" },
+      { action: "share-invite", icon: "share", title: "邀请伴侣", sub: "发送邀请码给她" },
+      { nav: "appearance", icon: "palette", title: "主题与外观", sub: "配色与自定义背景" },
+      { nav: "privacy", icon: "us", title: "隐私与数据", sub: "账号、数据与解绑" },
+    );
+  }
+  openSheet(`
+    <div class="sheet-grabber"></div>
+    <div class="sheet-title-row">
+      <div><span class="eyebrow">PAGE ACTIONS</span><h2 class="page-title small">页面功能</h2></div>
+      <button class="icon-button" type="button" data-action="close-sheet" aria-label="关闭">${iconMarkup("close")}</button>
+    </div>
+    <div class="page-menu-list">
+      ${items
+        .map(
+          (item) => `<button class="page-menu-item ${item.danger ? "danger" : ""}" type="button"
+            ${item.nav ? `data-action="navigate" data-target="${item.nav}"` : `data-action="${item.action}"`}
+            ${item.message ? `data-message="${escapeHtml(item.message)}"` : ""}>
+            <span class="page-menu-icon">${iconMarkup(item.icon)}</span>
+            <span><strong>${item.title}</strong><small>${item.sub}</small></span>
+            ${iconMarkup("chevron", "chevron")}
+          </button>`,
+        )
+        .join("")}
+    </div>
+  `);
+}
+
+function openRelationshipSheet() {
+  openSheet(`
+    <div class="sheet-grabber"></div>
+    <h2 class="page-title small">修改你们的信息</h2>
+    <form id="relationship-form" class="stack" style="margin-top:16px">
+      <div class="profile-grid">
+        <div class="field"><label>我的名字</label><input class="input" name="me" value="${escapeHtml(state.profile.me)}" required /></div>
+        <div class="field"><label>她的名字</label><input class="input" name="partner" value="${escapeHtml(state.profile.partner)}" required /></div>
+      </div>
+      <div class="field"><label>在一起的日子</label><input class="input" type="date" name="startDate" value="${escapeHtml(state.profile.startDate)}" required /></div>
+      <button class="button full" type="submit">保存并更新天数</button>
+    </form>
+  `);
+}
+
+function openPeriodSheet(entryId = "") {
+  const existing = (state.period.records || []).find((item) => item.id === entryId);
+  ui.editingPeriodId = existing?.id || null;
+  openSheet(`
+    <div class="sheet-grabber"></div>
+    <h2 class="page-title small">${existing ? "修改这次经期" : "手动录入本月经期"}</h2>
+    <p class="muted" style="font-size:11px;line-height:1.6;margin:6px 0 0">例假不规律时，以每一次实际日期为准，不需要等待系统预测。</p>
+    <form id="period-entry-form" class="stack" style="margin-top:16px">
+      <div class="profile-grid">
+        <div class="field"><label>开始日期</label><input class="input" type="date" name="start" value="${escapeHtml(existing?.start || todayIso)}" required /></div>
+        <div class="field"><label>结束日期</label><input class="input" type="date" name="end" value="${escapeHtml(existing?.end || todayIso)}" /></div>
+      </div>
+      <div class="field"><label>症状或备注</label><textarea class="textarea" name="note" style="min-height:88px" placeholder="例如：第一天腹痛，第二天比较疲惫">${escapeHtml(existing?.note || "")}</textarea></div>
+      <button class="button full" type="submit">${existing ? "保存修改" : "保存本次记录"}</button>
+    </form>
+  `);
+}
+
+function openCurrentRecordEditor() {
+  const record = state.records.find((item) => item.id === ui.selectedRecordId);
+  if (!record) return;
+  openSheet(`
+    <div class="sheet-grabber"></div>
+    <h2 class="page-title small">编辑记录</h2>
+    <form id="edit-record-form" class="stack" style="margin-top:16px">
+      <div class="field"><label>标题</label><input class="input" name="title" value="${escapeHtml(record.title)}" required /></div>
+      <div class="field"><label>内容</label><textarea class="textarea" name="text" required>${escapeHtml(record.text)}</textarea></div>
+      <div class="profile-grid">
+        <div class="field"><label>日期</label><input class="input" type="date" name="date" value="${escapeHtml(record.date)}" /></div>
+        <div class="field"><label>可见范围</label><select class="select" name="visibility"><option value="shared" ${record.private ? "" : "selected"}>双方可见</option><option value="private" ${record.private ? "selected" : ""}>仅自己可见</option></select></div>
+      </div>
+      <button class="button full" type="submit">保存修改</button>
+    </form>
+  `);
+}
+
 function navigate(target, options = {}) {
   if (!target || target === state.screen) return;
+  closeSheet();
   const prev = state.screen;
   const oldDock = SCREEN_DOCK[prev];
   if (!options.fromBack && !options.noStack) ui.navStack.push(prev);
@@ -1464,12 +2108,139 @@ document.addEventListener("click", (event) => {
     case "navigate":
       if (actionEl.dataset.date) {
         ui.selectedCalendarDate = actionEl.dataset.date;
-        ui.photoData = null;
+        ui.photoMedia = null;
+        ui.photoPreviewUrl = "";
       }
       navigate(actionEl.dataset.target);
       break;
     case "dock":
       navigate(actionEl.dataset.target);
+      break;
+    case "auth-mode":
+      ui.authMode = actionEl.dataset.mode === "join" ? "join" : "create";
+      ui.otpSent = false;
+      ui.otpPhone = "";
+      render();
+      break;
+    case "send-code":
+      sendLoginCode();
+      break;
+    case "open-page-menu":
+      openPageMenu(actionEl.dataset.screen || state.screen);
+      break;
+    case "close-sheet":
+      closeSheet();
+      break;
+    case "copy-invite":
+      navigator.clipboard
+        ?.writeText(state.profile.inviteCode || "")
+        .then(() => showToast("邀请码已复制"))
+        .catch(() => showToast(`邀请码：${state.profile.inviteCode}`));
+      break;
+    case "share-invite": {
+      const text = `来加入我们的「羊橙日记」空间吧。打开 ${window.YANGCHENG_CONFIG?.inviteDomain || location.href}，选择“使用邀请码加入”，邀请码：${state.profile.inviteCode}`;
+      if (navigator.share) {
+        navigator.share({ title: "羊橙日记邀请", text }).catch(() => {});
+      } else {
+        navigator.clipboard
+          ?.writeText(text)
+          .then(() => showToast("邀请内容已复制，可以发给她"))
+          .catch(() => showToast(`邀请码：${state.profile.inviteCode}`));
+      }
+      break;
+    }
+    case "edit-relationship":
+      openRelationshipSheet();
+      break;
+    case "add-period-record":
+      openPeriodSheet();
+      break;
+    case "edit-period-record":
+      openPeriodSheet(actionEl.dataset.id);
+      break;
+    case "delete-period-record":
+      if (confirm("确定删除这次例假记录吗？")) {
+        state.period.records = (state.period.records || []).filter(
+          (item) => item.id !== actionEl.dataset.id,
+        );
+        const latest = sortedPeriodRecords()[0];
+        if (latest) state.period.lastStart = latest.start;
+        saveState();
+        render();
+        showToast("记录已删除");
+      }
+      break;
+    case "pick-background":
+      backgroundPicker.value = "";
+      backgroundPicker.click();
+      break;
+    case "remove-background":
+      state.settings.backgroundMediaId = "";
+      state.settings.backgroundUrl = "";
+      saveState();
+      render();
+      showToast("自定义背景已移除");
+      break;
+    case "select-theme":
+      state.settings.theme = actionEl.dataset.theme || "porcelain";
+      saveState();
+      applyTheme();
+      render();
+      break;
+    case "remove-photo":
+      ui.photoMedia = null;
+      ui.photoPreviewUrl = "";
+      render();
+      break;
+    case "edit-current-record":
+      openCurrentRecordEditor();
+      break;
+    case "delete-current-record": {
+      const record = state.records.find((item) => item.id === ui.selectedRecordId);
+      if (!record) break;
+      if (confirm(`确定删除“${record.title}”吗？`)) {
+        state.records = state.records.filter((item) => item.id !== record.id);
+        ui.selectedRecordId = state.records[0]?.id || null;
+        state.screen = "timeline";
+        saveState();
+        render();
+        showToast("记录已删除");
+      }
+      break;
+    }
+    case "save-record-draft":
+      ui.recordDraft = {
+        title: document.getElementById("record-title")?.value || "",
+        text: document.getElementById("record-text")?.value || "",
+        date: document.getElementById("record-date")?.value || todayIso,
+        visibility:
+          document.getElementById("record-visibility")?.value || "shared",
+      };
+      closeSheet();
+      showToast("草稿已保存在当前设备");
+      break;
+    case "clear-record-draft":
+      ui.recordDraft = null;
+      ui.photoMedia = null;
+      ui.photoPreviewUrl = "";
+      closeSheet();
+      render();
+      showToast("已清空当前填写");
+      break;
+    case "unbind-space":
+      if (confirm("确定退出并解绑当前情侣空间吗？本机记录会保留，但将无法继续同步。")) {
+        if (CoupleApi.isConfigured()) {
+          CoupleApi.leaveSpace().catch(() => {});
+        }
+        CoupleApi.saveSession(null);
+        state.onboarded = false;
+        state.profile.spaceId = "";
+        state.profile.inviteCode = "";
+        state.screen = "login";
+        saveState({ skipSync: true });
+        render();
+        showToast("已经退出共同空间");
+      }
       break;
     case "complete-onboarding":
       state.onboarded = true;
@@ -1567,6 +2338,13 @@ document.addEventListener("click", (event) => {
       break;
     case "period-start":
       state.period.lastStart = todayIso;
+      state.period.records = state.period.records || [];
+      state.period.records.push({
+        id: `period-${Date.now()}`,
+        start: todayIso,
+        end: todayIso,
+        note: "今天开始",
+      });
       saveState();
       render();
       showToast("已经记录这次开始");
@@ -1599,7 +2377,14 @@ document.addEventListener("click", (event) => {
           calendarDate: new Date(),
           selectedCalendarDate: todayIso,
           dailyIndex: 0,
-          photoData: null,
+          authMode: "create",
+          otpSent: false,
+          otpPhone: "",
+          otpCooldown: 0,
+          photoMedia: null,
+          photoPreviewUrl: "",
+          recordDraft: null,
+          editingPeriodId: null,
           searchQuery: "",
           navStack: [],
           sheet: null,
@@ -1632,50 +2417,162 @@ document.addEventListener("keydown", (event) => {
   card.click();
 });
 
-photoPicker.addEventListener("change", () => {
+async function compressedImageBlob(file, maxEdge = 1800) {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = objectUrl;
+    });
+    const ratio = Math.min(1, maxEdge / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * ratio));
+    canvas.height = Math.max(1, Math.round(image.height * ratio));
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", 0.86);
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+photoPicker.addEventListener("change", async () => {
   const file = photoPicker.files?.[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const image = new Image();
-    image.onload = () => {
-      const max = 1200;
-      const ratio = Math.min(1, max / Math.max(image.width, image.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(image.width * ratio);
-      canvas.height = Math.round(image.height * ratio);
-      const context = canvas.getContext("2d");
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      ui.photoData = canvas.toDataURL("image/jpeg", 0.78);
-      render();
-    };
-    image.src = reader.result;
-  };
-  reader.readAsDataURL(file);
+  const isVideo = file.type.startsWith("video/");
+  if (isVideo && file.size > 30 * 1024 * 1024) {
+    showToast("视频请控制在 30MB 以内");
+    return;
+  }
+  try {
+    const blob = isVideo ? file : await compressedImageBlob(file);
+    const media = await saveMediaBlob(blob, isVideo ? "video" : "image", file.name);
+    if (ui.photoPreviewUrl) URL.revokeObjectURL(ui.photoPreviewUrl);
+    ui.photoMedia = media;
+    ui.photoPreviewUrl = URL.createObjectURL(blob);
+    render();
+    showToast(isVideo ? "视频已添加，将自动铺满画面" : "照片已添加，将自动适配画面");
+  } catch {
+    showToast("媒体文件读取失败，请换一个文件");
+  }
 });
 
-document.addEventListener("submit", (event) => {
+backgroundPicker.addEventListener("change", async () => {
+  const file = backgroundPicker.files?.[0];
+  if (!file) return;
+  try {
+    const blob = await compressedImageBlob(file, 2200);
+    const media = await saveMediaBlob(blob, "image", file.name);
+    state.settings.backgroundMediaId = media.id;
+    state.settings.backgroundUrl = media.remoteUrl || "";
+    saveState();
+    render();
+    showToast("自定义背景已应用");
+  } catch {
+    showToast("背景照片读取失败，请重试");
+  }
+});
+
+document.addEventListener("submit", async (event) => {
   const form = event.target;
   event.preventDefault();
   const data = new FormData(form);
 
   if (form.id === "login-form") {
-    state.profile.phone = String(data.get("phone") || "").trim();
-    state.screen = "setup";
-    saveState();
-    render();
+    await handleLogin(form);
     return;
   }
 
   if (form.id === "setup-form") {
     const me = String(data.get("me") || "").trim();
     const partner = String(data.get("partner") || "").trim();
-    if (me) state.profile.me = me;
-    if (partner) state.profile.partner = partner;
-    if (data.get("startDate")) state.profile.startDate = String(data.get("startDate"));
-    state.screen = "invite";
+    const startDate = String(data.get("startDate") || "");
+    if (!me || !partner || !startDate) {
+      showToast("请完整填写名字和在一起日期");
+      return;
+    }
+    state.profile.me = me;
+    state.profile.partner = partner;
+    state.profile.startDate = startDate;
+    try {
+      if (CoupleApi.isConfigured()) {
+        const created = await CoupleApi.createSpace(
+          { me, partner, startDate, phone: state.profile.phone },
+          state.profile.inviteCode,
+        );
+        applyRemoteSpace(created.space || created);
+      } else {
+        const random = new Uint8Array(4);
+        crypto.getRandomValues(random);
+        state.profile.inviteCode = Array.from(random)
+          .map((value) => (value % 36).toString(36))
+          .join("")
+          .toUpperCase();
+        state.profile.spaceId = state.profile.spaceId || `preview-space-${Date.now()}`;
+      }
+      state.screen = "invite";
+      saveState();
+      render();
+    } catch (error) {
+      showToast(error.message || "共同空间创建失败");
+    }
+    return;
+  }
+
+  if (form.id === "relationship-form") {
+    state.profile.me = String(data.get("me") || "").trim();
+    state.profile.partner = String(data.get("partner") || "").trim();
+    state.profile.startDate = String(data.get("startDate") || state.profile.startDate);
+    closeSheet();
     saveState();
     render();
+    showToast("在一起日期已经更新");
+    return;
+  }
+
+  if (form.id === "period-entry-form") {
+    const start = String(data.get("start") || "");
+    const end = String(data.get("end") || "");
+    const note = String(data.get("note") || "").trim();
+    if (!start) {
+      showToast("请选择开始日期");
+      return;
+    }
+    const next = {
+      id: ui.editingPeriodId || `period-${Date.now()}`,
+      start,
+      end,
+      note,
+    };
+    const records = state.period.records || [];
+    const index = records.findIndex((item) => item.id === next.id);
+    if (index >= 0) records[index] = next;
+    else records.push(next);
+    state.period.records = records;
+    state.period.lastStart = sortedPeriodRecords()[0]?.start || start;
+    ui.editingPeriodId = null;
+    closeSheet();
+    saveState();
+    render();
+    showToast(index >= 0 ? "本次经期记录已更新" : "本月经期记录已保存");
+    return;
+  }
+
+  if (form.id === "edit-record-form") {
+    const record = state.records.find((item) => item.id === ui.selectedRecordId);
+    if (!record) return;
+    record.title = String(data.get("title") || "").trim();
+    record.text = String(data.get("text") || "").trim();
+    record.date = String(data.get("date") || record.date);
+    record.private = data.get("visibility") === "private";
+    closeSheet();
+    saveState();
+    render();
+    showToast("记录已经更新");
     return;
   }
 
@@ -1694,14 +2591,19 @@ document.addEventListener("submit", (event) => {
       mood: String(data.get("mood") || "平静"),
       tag: String(data.get("tag") || "日常"),
       color: RECORD_COLORS[state.records.length % RECORD_COLORS.length],
-      photo: ui.photoData || "",
+      photo: "",
+      mediaId: ui.photoMedia?.id || "",
+      mediaType: ui.photoMedia?.kind || "",
+      mediaUrl: ui.photoMedia?.remoteUrl || "",
       private: data.get("visibility") === "private",
       likes: 0,
       comments: [],
     };
     state.records.push(record);
     ui.selectedRecordId = record.id;
-    ui.photoData = null;
+    ui.photoMedia = null;
+    ui.photoPreviewUrl = "";
+    ui.recordDraft = null;
     state.screen = "timeline";
     saveState();
     render();
@@ -1797,6 +2699,14 @@ document.addEventListener("submit", (event) => {
 });
 
 document.addEventListener("input", (event) => {
+  if (event.target.id === "background-blur") {
+    state.settings.backgroundBlur = Number(event.target.value);
+    const label = document.getElementById("background-blur-value");
+    if (label) label.textContent = `${event.target.value}px`;
+    applyTheme();
+    saveState();
+    return;
+  }
   if (event.target.id !== "search-input") return;
   ui.searchQuery = event.target.value;
   const results = document.getElementById("search-results");
@@ -1870,7 +2780,7 @@ function exportData() {
     {
       exportedAt: new Date().toISOString(),
       app: "羊子和橙子的日记",
-      version: "2.1.0",
+      version: "2.2.0",
       data: state,
     },
     null,
@@ -1923,5 +2833,43 @@ window.addEventListener("resize", () => {
   });
 });
 
-if (state.onboarded) state.screen = state.screen || "home";
-render();
+async function bootstrapApp() {
+  const session = CoupleApi.session();
+  if (session?.user) applySessionUser(session.user);
+  if (session?.token && CoupleApi.isConfigured()) {
+    try {
+      const remote = await CoupleApi.getSpace();
+      applyRemoteSpace(remote.space || remote);
+      lastRemoteUpdatedAt = String((remote.space || remote)?.updatedAt || "");
+      if (state.profile.spaceId) {
+        state.onboarded = true;
+        state.screen = state.screen === "welcome" || state.screen === "login" ? "home" : state.screen;
+      }
+    } catch {
+      // A verified account may still be creating its first shared space.
+    }
+  }
+  if (state.onboarded && hasAuthenticatedSession() && state.screen === "welcome") {
+    state.screen = "home";
+  }
+  render();
+}
+
+bootstrapApp();
+
+let lastRemoteUpdatedAt = "";
+setInterval(async () => {
+  if (!CoupleApi.isConfigured() || !hasAuthenticatedSession()) return;
+  if (ui.sheet || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+  try {
+    const remote = await CoupleApi.getSpace();
+    const space = remote.space || remote;
+    if (!space?.updatedAt || space.updatedAt === lastRemoteUpdatedAt) return;
+    lastRemoteUpdatedAt = String(space.updatedAt);
+    applyRemoteSpace(space);
+    saveState({ skipSync: true });
+    render();
+  } catch {
+    // Keep the current view while the network is temporarily unavailable.
+  }
+}, 15000);

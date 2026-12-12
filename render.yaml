@@ -14,16 +14,18 @@ services:
         value: https://wck-sc.github.io
       - key: SMS_PROVIDER
         value: aliyun
-      - key: SMS_CODE_SECRET
-        sync: false
       - key: ALIYUN_ACCESS_KEY_ID
         sync: false
       - key: ALIYUN_ACCESS_KEY_SECRET
         sync: false
       - key: ALIYUN_SMS_SIGN_NAME
-        sync: false
+        value: 恒创联众
       - key: ALIYUN_SMS_TEMPLATE_CODE
-        sync: false
+        value: SMS_340500702
+      - key: ALIYUN_SMS_TEMPLATE_PARAM
+        value: '{"code":"##code##"}'
+      - key: ALIYUN_SMS_SCHEME_NAME
+        value: YangChengDiary
     disk:
       name: yang-cheng-diary-data
       mountPath: /opt/render/project/src/server/data

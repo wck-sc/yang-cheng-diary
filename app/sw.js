@@ -1,9 +1,11 @@
-const CACHE = "yang-cheng-diary-v4";
+const CACHE = "yang-cheng-diary-v5";
 const FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./tailwind.css",
+  "./app-config.js",
+  "./api.js",
   "./app.js",
   "./manifest.webmanifest",
   "./assets/brand-mark.svg",
