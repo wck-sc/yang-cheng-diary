@@ -4,13 +4,13 @@
 
 - `/`：Android APK 与网页版的下载入口
 - `/app/`：可直接在浏览器使用的网页版
-- `/downloads/YangChengDiary-v2.0.0.apk`：Android 安装包
+- `/downloads/YangChengDiary-v2.0.1.apk`：Android 安装包
 
 ## 当前版本
 
 - Android 6.0+
-- APK 版本：`2.0.0`
-- SHA-256：`E0B5CD3B2DAB9CA987396EF573244631053DC614504AC4B224454D98EE725441`
+- APK 版本：`2.0.1`
+- SHA-256：`6496CBC43AA4A2EA57A339CB0AA252B1F75EDF184CCDE135F0A6A2C65A1656A0`
 
 ## 数据说明
 
