@@ -2,19 +2,48 @@ const STORAGE_KEY = "yang-cheng-diary-v1";
 const ANDROID_LOCAL = "file:";
 
 const ICONS = {
-  home: "assets/nav-home.svg",
-  time: "assets/nav-time.svg",
-  add: "assets/nav-add.svg",
-  plan: "assets/nav-plan.svg",
-  us: "assets/nav-us.svg",
-  search: "assets/search.svg",
-  bell: "assets/bell.svg",
-  heart: "assets/heart.svg",
-  poke: "assets/poke.svg",
-  question: "assets/question.svg",
-  calendar: "assets/calendar.svg",
-  drop: "assets/drop.svg",
-  chevron: "assets/chevron.svg",
+  home: `
+    <path d="M4 10.7 12 4.2l8 6.5v8.1a1.2 1.2 0 0 1-1.2 1.2H5.2A1.2 1.2 0 0 1 4 18.8v-8.1Z"/>
+    <path d="M9.2 20v-5.5h5.6V20"/>`,
+  time: `
+    <circle cx="12" cy="12" r="8.2"/>
+    <path d="M12 7.5v5l3.1 1.8"/>
+    <path d="M5.4 5.6 3.8 7.2M18.6 5.6l1.6 1.6"/>`,
+  add: `
+    <path d="M12 5v14M5 12h14"/>
+    <circle cx="12" cy="12" r="9" opacity=".18"/>`,
+  plan: `
+    <rect x="4" y="5.5" width="16" height="14" rx="3"/>
+    <path d="M8 3.8v3.4M16 3.8v3.4M4 9.3h16"/>
+    <path d="m8.2 14.2 1.5 1.5 3.1-3.2"/>`,
+  us: `
+    <circle cx="9.1" cy="9" r="3.1"/>
+    <circle cx="16.2" cy="10.2" r="2.5"/>
+    <path d="M3.8 19c.5-3.1 2.6-5 5.5-5s5 1.9 5.5 5"/>
+    <path d="M14.5 14.4c2.7-.4 4.8 1.2 5.6 3.7"/>`,
+  search: `
+    <circle cx="10.7" cy="10.7" r="6.2"/>
+    <path d="m15.4 15.4 4 4"/>`,
+  bell: `
+    <path d="M6.6 9.8c0-3.1 2.2-5.3 5.4-5.3s5.4 2.2 5.4 5.3v4.1l1.5 2.2H5.1l1.5-2.2V9.8Z"/>
+    <path d="M9.8 19c.5.9 1.2 1.3 2.2 1.3s1.7-.4 2.2-1.3"/>`,
+  heart: `
+    <path d="M20 8.8c0 5-8 10-8 10s-8-5-8-10A4.2 4.2 0 0 1 12 6a4.2 4.2 0 0 1 8 2.8Z"/>`,
+  poke: `
+    <path d="M9.1 18.5c-2.7-2.1-4.4-4.2-4.4-6.4a2.8 2.8 0 0 1 5-1.5 2.8 2.8 0 0 1 5 1.5c0 2.2-1.7 4.3-4.4 6.4l-.6.5-.6-.5Z"/>
+    <path d="M18.2 3.8v3.4M16.5 5.5h3.4M5 5l1 1M4 8h1.5"/>`,
+  question: `
+    <path d="M8.2 9.1a4 4 0 1 1 5.4 3.7c-1 .4-1.6 1-1.6 2.1v.4"/>
+    <path d="M12 18.8h.01"/>
+    <circle cx="12" cy="12" r="9" opacity=".15"/>`,
+  calendar: `
+    <rect x="3.8" y="5.5" width="16.4" height="14.2" rx="3"/>
+    <path d="M7.8 3.8v3.4M16.2 3.8v3.4M3.8 9.4h16.4"/>
+    <path d="M8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01"/>`,
+  drop: `
+    <path d="M12 3.4c2.4 3.2 5.6 6.3 5.6 10a5.6 5.6 0 1 1-11.2 0c0-3.7 3.2-6.8 5.6-10Z"/>
+    <path d="M9.4 14.2c.2 1.4 1.1 2.3 2.5 2.7"/>`,
+  chevron: `<path d="m9 5.5 6.5 6.5L9 18.5"/>`,
 };
 
 const DOCK_ITEMS = [
@@ -134,6 +163,10 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function avatarText(value) {
+  return Array.from(String(value || "·").trim())[0] || "·";
 }
 
 function pluralDays(value) {
@@ -299,7 +332,22 @@ function showToast(message) {
 }
 
 function iconMarkup(name, className = "") {
-  return `<img class="${className}" src="${ICONS[name]}" alt="" aria-hidden="true" />`;
+  const glyph = ICONS[name] || ICONS.heart;
+  return `<svg class="ui-icon ${className}" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true">${glyph}</svg>`;
+}
+
+function brandLogoMarkup(className = "brand-logo") {
+  return `<svg class="${className}" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+    <rect x="4" y="4" width="120" height="120" rx="34" fill="#FFFEFB"/>
+    <rect x="5" y="5" width="118" height="118" rx="33" stroke="#FFFFFF" stroke-opacity=".92"/>
+    <path d="M30 73.5C30 53.3 45.3 37 64.5 37C81.6 37 94.5 49.4 95.6 65.9C96.3 76.6 91.5 86.4 83.4 92.3C76.4 97.5 67.3 99.4 58.3 97.1C41.9 93 30 84.3 30 73.5Z" fill="#C87360"/>
+    <path d="M51.5 32.8C67.8 23.3 88.4 28.6 97.8 44.7C105.7 58.2 103.6 75.2 93.1 86.4C85.1 95.1 73.5 98.7 62.1 97.3C78.5 92.4 90.1 78.5 91.4 62.6C92.4 50.2 85.5 38.7 74.1 33.8C66.3 30.5 58.6 30.4 51.5 32.8Z" fill="#718D7F"/>
+    <path d="M48.5 42.5C58 37.9 69.5 40.1 77.2 47.6M40.2 74.2C45.3 84.4 55.3 91.1 66.8 92.4" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="3" stroke-linecap="round"/>
+    <path d="M98 28L100.3 34.8L107 37L100.3 39.2L98 46L95.7 39.2L89 37L95.7 34.8L98 28Z" fill="#FFF9EC"/>
+    <circle cx="35" cy="34" r="3.5" fill="#FFFDF8" fill-opacity=".92"/>
+  </svg>`;
 }
 
 function backButton(target = "home") {
@@ -393,12 +441,9 @@ function render() {
 function welcomeView() {
   return `<section class="welcome">
     <div class="brand-mark">
-      <div class="brand-circles">
-        <span class="brand-circle">橙</span>
-        <span class="brand-circle">羊</span>
-      </div>
+      ${brandLogoMarkup()}
     </div>
-    <p class="eyebrow">只属于两个人的日常空间</p>
+    <p class="eyebrow surface-kicker">只属于两个人的日常空间</p>
     <h1>羊子和橙子的日记</h1>
     <p class="welcome-subtitle">把今天、喜欢和计划，安静地留给我们。</p>
     <div class="feature-pills">
@@ -502,6 +547,13 @@ function renderDock() {
   const active = SCREEN_DOCK[state.screen] ?? 0;
   dockRoot.style.setProperty("--dock-index", active);
   dockRoot.innerHTML = `
+    <div class="dock-brand">
+      ${brandLogoMarkup("brand-logo brand-logo-compact")}
+      <span class="dock-brand-copy">
+        <strong>羊橙日记</strong>
+        <small>Our private space</small>
+      </span>
+    </div>
     <div class="dock-indicator" aria-hidden="true"></div>
     <div class="dock-items">
       ${DOCK_ITEMS.map(
@@ -517,6 +569,7 @@ function renderDock() {
           </button>`,
       ).join("")}
     </div>`;
+  positionDockIndicator(active);
 }
 
 function homeView() {
@@ -744,7 +797,7 @@ function detailView() {
       ${(record.comments || [])
         .map(
           (comment) => `<div class="comment">
-            <span class="avatar micro ${comment.author === state.profile.me ? "sage" : "apricot"}">${escapeHtml(comment.author.slice(-1))}</span>
+            <span class="avatar micro ${comment.author === state.profile.me ? "sage" : "apricot"}">${escapeHtml(avatarText(comment.author))}</span>
             <div class="comment-content"><strong>${escapeHtml(comment.author)}</strong><p>${escapeHtml(comment.text)}</p></div>
           </div>`,
         )
@@ -803,7 +856,7 @@ function newRecordView() {
           </div>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:12px">
+      <div class="record-actions">
         <button class="button ghost" type="button" data-action="toast" data-message="草稿已保存在本机">存草稿</button>
         <button class="button full" type="submit">保存到时光</button>
       </div>
@@ -889,7 +942,7 @@ function dailyView() {
       <div class="stack" style="margin-top:18px">
         <div class="answer-card">
           <div class="answer-head">
-            <span class="avatar micro sage">${escapeHtml(state.profile.me.slice(-1))}</span>
+            <span class="avatar micro sage">${escapeHtml(avatarText(state.profile.me))}</span>
             <strong>${escapeHtml(state.profile.me)}</strong>
             <time>${answer?.me ? "已回答" : "等你"}</time>
           </div>
@@ -897,7 +950,7 @@ function dailyView() {
         </div>
         <div class="answer-card">
           <div class="answer-head">
-            <span class="avatar micro apricot">${escapeHtml(state.profile.partner.slice(-1))}</span>
+            <span class="avatar micro apricot">${escapeHtml(avatarText(state.profile.partner))}</span>
             <strong>${escapeHtml(state.profile.partner)}</strong>
             <time>09:10</time>
           </div>
@@ -944,8 +997,8 @@ function plansView() {
       <h2>${escapeHtml(wish?.title || "一起去海边看日出")}</h2>
       <p>${wish ? `${cnDate(wish.date)} · ${wish.progress}/${wish.total} 个准备` : "一起写下一个愿望"}</p>
       <div style="display:flex;justify-content:flex-end;margin-top:-28px">
-        <span class="avatar micro sage">${escapeHtml(state.profile.me.slice(-1))}</span>
-        <span class="avatar micro apricot" style="margin-left:-7px">${escapeHtml(state.profile.partner.slice(-1))}</span>
+        <span class="avatar micro sage">${escapeHtml(avatarText(state.profile.me))}</span>
+        <span class="avatar micro apricot" style="margin-left:-7px">${escapeHtml(avatarText(state.profile.partner))}</span>
       </div>
     </button>
     <div class="plan-grid" style="margin-top:12px">
@@ -1110,8 +1163,8 @@ function usView() {
     </header>
     <div class="countdown-hero" style="min-height:158px;background:linear-gradient(125deg,#f5d7cf,#e5b8ac 58%,#aec7bb)">
       <div style="display:flex">
-        <span class="avatar sage" style="border:3px solid rgba(255,255,255,.7)">${escapeHtml(state.profile.me.slice(-1))}</span>
-        <span class="avatar apricot" style="margin-left:-12px;border:3px solid rgba(255,255,255,.7)">${escapeHtml(state.profile.partner.slice(-1))}</span>
+        <span class="avatar sage" style="border:3px solid rgba(255,255,255,.7)">${escapeHtml(avatarText(state.profile.me))}</span>
+        <span class="avatar apricot" style="margin-left:-12px;border:3px solid rgba(255,255,255,.7)">${escapeHtml(avatarText(state.profile.partner))}</span>
       </div>
       <h2 style="color:var(--text);margin-top:16px">${escapeHtml(state.profile.me)} × ${escapeHtml(state.profile.partner)}</h2>
       <p style="color:var(--text-soft)">在一起 ${relationshipDays()} 天 · ${escapeHtml(state.profile.startDate.replaceAll("-", "."))}</p>
@@ -1176,8 +1229,8 @@ function privacyView() {
   return `<section class="view">
     ${pageHead("隐私与数据", "us")}
     <div class="glass-card form-card" style="text-align:center">
-      <div class="brand-mark" style="width:64px;height:64px;border-radius:22px;margin:0 auto 14px">
-        <span style="font-size:30px">⌁</span>
+      <div class="brand-mark" style="width:72px;height:72px;border-radius:23px;margin:0 auto 16px">
+        ${brandLogoMarkup("brand-logo brand-logo-compact")}
       </div>
       <h2 class="page-title small">只属于你们的私密空间</h2>
       <p class="muted" style="font-size:11px;line-height:1.65">
@@ -1308,31 +1361,68 @@ function goBack(fallback = "home") {
 function animateDock(oldIndex, newIndex) {
   const indicator = dockRoot.querySelector(".dock-indicator");
   if (!indicator) return;
-  const distance = (newIndex - oldIndex) * 55;
-  const direction = Math.sign(distance) || 1;
+  const start = dockItemMetrics(oldIndex);
+  const end = dockItemMetrics(newIndex);
+  if (!start || !end) return;
+  const vertical = Math.abs(end.y - start.y) > Math.abs(end.x - start.x);
+  const stretchX = vertical ? 0.84 : 1.2;
+  const stretchY = vertical ? 1.16 : 0.84;
+  const midX = start.x + (end.x - start.x) * 0.58;
+  const midY = start.y + (end.y - start.y) * 0.58;
   indicator.animate(
     [
       {
-        transform: `translateX(${oldIndex * 55}px)`,
-        width: "48px",
-        height: "48px",
-        easing: "cubic-bezier(.2,.8,.2,1)",
+        transform: `translate(${start.x}px, ${start.y}px) scale(1)`,
+        width: `${start.w}px`,
+        height: `${start.h}px`,
+        borderRadius: "18px",
+        offset: 0,
       },
       {
-        transform: `translateX(${newIndex * 55 - direction * 10}px)`,
-        width: "78px",
-        height: "38px",
+        transform: `translate(${midX}px, ${midY}px) scale(${stretchX}, ${stretchY})`,
+        width: `${end.w}px`,
+        height: `${end.h}px`,
+        borderRadius: vertical ? "22px" : "999px",
         offset: 0.56,
-        easing: "cubic-bezier(.2,1.5,.4,1)",
       },
       {
-        transform: `translateX(${newIndex * 55}px)`,
-        width: "48px",
-        height: "48px",
+        transform: `translate(${end.x}px, ${end.y}px) scale(1)`,
+        width: `${end.w}px`,
+        height: `${end.h}px`,
+        borderRadius: "18px",
+        offset: 1,
       },
     ],
-    { duration: 520, fill: "none" },
+    {
+      duration: 560,
+      easing: "cubic-bezier(.22,.82,.22,1)",
+      fill: "none",
+    },
   );
+}
+
+function dockItemMetrics(index) {
+  const indicator = dockRoot.querySelector(".dock-indicator");
+  const item = dockRoot.querySelector(`.dock-item[data-index="${index}"]`);
+  if (!indicator || !item) return null;
+  const dockRect = dockRoot.getBoundingClientRect();
+  const itemRect = item.getBoundingClientRect();
+  return {
+    x: itemRect.left - dockRect.left,
+    y: itemRect.top - dockRect.top,
+    w: itemRect.width,
+    h: itemRect.height,
+  };
+}
+
+function positionDockIndicator(index) {
+  const indicator = dockRoot.querySelector(".dock-indicator");
+  const metrics = dockItemMetrics(index);
+  if (!indicator || !metrics) return;
+  indicator.style.setProperty("--indicator-x", `${metrics.x}px`);
+  indicator.style.setProperty("--indicator-y", `${metrics.y}px`);
+  indicator.style.setProperty("--indicator-w", `${metrics.w}px`);
+  indicator.style.setProperty("--indicator-h", `${metrics.h}px`);
 }
 
 function bindDynamicUI() {
@@ -1780,7 +1870,7 @@ function exportData() {
     {
       exportedAt: new Date().toISOString(),
       app: "羊子和橙子的日记",
-      version: "2.0.1",
+      version: "2.1.0",
       data: state,
     },
     null,
@@ -1823,6 +1913,15 @@ if (
 ) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
+
+let dockResizeFrame = 0;
+window.addEventListener("resize", () => {
+  cancelAnimationFrame(dockResizeFrame);
+  dockResizeFrame = requestAnimationFrame(() => {
+    if (!MAIN_SCREENS.has(state.screen) || dockRoot.hidden) return;
+    positionDockIndicator(SCREEN_DOCK[state.screen] ?? 0);
+  });
+});
 
 if (state.onboarded) state.screen = state.screen || "home";
 render();

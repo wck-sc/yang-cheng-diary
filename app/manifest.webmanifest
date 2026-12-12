@@ -4,14 +4,14 @@
   "description": "只属于两个人的日常记录、计划与关怀空间。",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f4f6f7",
-  "theme_color": "#f4f6f7",
+  "background_color": "#f6f5f1",
+  "theme_color": "#f6f5f1",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "assets/nav-home.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "assets/app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

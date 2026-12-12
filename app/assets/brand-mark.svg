@@ -1,0 +1,29 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="porcelain" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFEFB"/>
+      <stop offset="1" stop-color="#F0EEE8"/>
+    </linearGradient>
+    <linearGradient id="apricot" x1="30" y1="54" x2="83" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E7A38A"/>
+      <stop offset="1" stop-color="#C87562"/>
+    </linearGradient>
+    <linearGradient id="sage" x1="55" y1="28" x2="100" y2="92" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A8BEB2"/>
+      <stop offset="1" stop-color="#718D7F"/>
+    </linearGradient>
+    <filter id="shadow" x="16" y="18" width="96" height="100" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#33413B" flood-opacity=".14"/>
+    </filter>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="34" fill="url(#porcelain)"/>
+  <rect x="5" y="5" width="118" height="118" rx="33" stroke="white" stroke-opacity=".9"/>
+  <g filter="url(#shadow)">
+    <path d="M30 73.5C30 53.3 45.3 37 64.5 37C81.6 37 94.5 49.4 95.6 65.9C96.3 76.6 91.5 86.4 83.4 92.3C76.4 97.5 67.3 99.4 58.3 97.1C41.9 93 30 84.3 30 73.5Z" fill="url(#apricot)"/>
+    <path d="M51.5 32.8C67.8 23.3 88.4 28.6 97.8 44.7C105.7 58.2 103.6 75.2 93.1 86.4C85.1 95.1 73.5 98.7 62.1 97.3C78.5 92.4 90.1 78.5 91.4 62.6C92.4 50.2 85.5 38.7 74.1 33.8C66.3 30.5 58.6 30.4 51.5 32.8Z" fill="url(#sage)"/>
+    <path d="M48.5 42.5C58 37.9 69.5 40.1 77.2 47.6M40.2 74.2C45.3 84.4 55.3 91.1 66.8 92.4" stroke="white" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <path d="M98 28L100.3 34.8L107 37L100.3 39.2L98 46L95.7 39.2L89 37L95.7 34.8L98 28Z" fill="#FFF9EC"/>
+  <circle cx="35" cy="34" r="3.5" fill="#FFFDF8" fill-opacity=".9"/>
+  <path d="M100 98C103.3 96.1 105.2 94.1 107 91" stroke="#8CA496" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

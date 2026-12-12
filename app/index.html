@@ -6,28 +6,32 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
-    <meta name="theme-color" content="#f4f6f7" />
+    <meta name="theme-color" content="#f6f5f1" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta
       name="description"
       content="羊子和橙子的日记，一个只属于两个人的日常记录与关怀应用。"
     />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" href="assets/nav-home.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="icon" href="assets/brand-mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/app-icon.png" />
+    <link rel="stylesheet" href="styles.css?v=2.1.0.1" />
+    <link rel="stylesheet" href="tailwind.css?v=2.1.0.1" />
     <title>羊子和橙子的日记</title>
   </head>
-  <body>
-    <div class="app-frame">
+  <body class="min-h-dvh overflow-x-hidden text-[#22282b] antialiased">
+    <div class="app-frame isolate min-h-dvh w-full overflow-hidden">
       <div class="flow-background" aria-hidden="true">
         <span class="flow-blob flow-blob-apricot"></span>
         <span class="flow-blob flow-blob-sage"></span>
         <span class="flow-blob flow-blob-sky"></span>
       </div>
-      <main id="screen" class="screen" aria-live="polite"></main>
+      <main id="screen" class="screen relative z-10" aria-live="polite"></main>
       <nav id="dock" class="liquid-dock" aria-label="主导航"></nav>
       <input id="photo-picker" class="visually-hidden" type="file" accept="image/*" />
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </div>
-    <script src="app.js"></script>
+    <script src="app.js?v=2.1.0.1"></script>
   </body>
 </html>
