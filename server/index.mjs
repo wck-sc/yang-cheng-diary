@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 
 const serverRoot = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 8787);
-const publicBaseUrl = (process.env.PUBLIC_BASE_URL || `http://127.0.0.1:${port}`).replace(/\/$/, "");
+const publicBaseUrl = String(process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const corsOrigin = process.env.CORS_ORIGIN || "*";
 const databasePath = path.resolve(serverRoot, process.env.DATABASE_PATH || "./data/app.db");
 const uploadDir = path.resolve(serverRoot, process.env.UPLOAD_DIR || "./data/uploads");
