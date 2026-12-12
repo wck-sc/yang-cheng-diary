@@ -4,14 +4,14 @@
 
 - `/`：Android APK 与网页版的下载入口
 - `/app/`：可直接在浏览器使用的网页版
-- `/downloads/YangChengDiary-v2.2.3.apk`：Android 安装包
+- `/downloads/YangChengDiary-v2.2.4.apk`：Android 安装包
 - `https://yang-cheng-diary-api.3119167874.workers.dev`：Cloudflare Worker 后端
 
 ## 当前版本
 
 - Android 6.0+
-- APK 版本：`2.2.3`
-- SHA-256：`A967CBF6F2443C37AA82A5EB525D47D9EC35C5547A2733585EF51DB13AB012FE`
+- APK 版本：`2.2.4`
+- SHA-256：`F4A7370F16EADB2A6F1A0841D8F6ECE3A2662AE268BB0B6665E91FABD85E89D5`
 
 ## 数据说明
 

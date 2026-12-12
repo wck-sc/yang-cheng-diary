@@ -1311,7 +1311,7 @@ function plansView() {
         <button class="icon-button" data-action="open-page-menu" data-screen="plans" aria-label="更多">${iconMarkup("more")}</button>
       </div>
     </header>
-    <button class="next-plan spotlight-card" data-action="navigate" data-target="wish">
+    <button class="next-plan spotlight-card soft-gradient-hero plan-hero" data-action="navigate" data-target="wish">
       <small>下一个共同计划</small>
       <h2>${escapeHtml(wish?.title || "一起去海边看日出")}</h2>
       <p>${wish ? `${cnDate(wish.date)} · ${wish.progress}/${wish.total} 个准备` : "一起写下一个愿望"}</p>
@@ -1351,7 +1351,7 @@ function wishView() {
   if (!wish) return emptyState("还没有计划", "添加一个想一起完成的事情。", "plans");
   return `<section class="view">
     ${pageHead(wish.title, "plans")}
-    <div class="record-detail-hero" style="min-height:190px;background:linear-gradient(125deg,#5f92a1,#b8cec3 58%,#f7d0a7)">
+    <div class="record-detail-hero soft-gradient-hero wish-hero" style="min-height:190px">
       <div class="sun" style="width:60px;height:60px;right:28px;bottom:42px"></div>
       <span>WISH · ${escapeHtml(cnDate(wish.date))}</span>
     </div>
@@ -1510,7 +1510,7 @@ function usView() {
         <button class="icon-button" data-action="open-page-menu" data-screen="us" aria-label="更多">${iconMarkup("more")}</button>
       </div>
     </header>
-    <div class="countdown-hero" style="min-height:158px;background:linear-gradient(125deg,#f5d7cf,#e5b8ac 58%,#aec7bb)">
+    <div class="countdown-hero relationship-hero soft-gradient-hero" style="min-height:158px">
       <div style="display:flex">
         <span class="avatar sage" style="border:3px solid rgba(255,255,255,.7)">${escapeHtml(avatarText(state.profile.me))}</span>
         <span class="avatar apricot" style="margin-left:-12px;border:3px solid rgba(255,255,255,.7)">${escapeHtml(avatarText(state.profile.partner))}</span>
@@ -1526,7 +1526,7 @@ function usView() {
       ${settingsRow("bell", "通知与提醒", "伴侣动态 · 免打扰", "notifications")}
       ${settingsRow("us", "隐私与数据", "应用锁 · 导出 · 解绑", "privacy")}
       ${settingsRow("palette", "主题与外观", "主题配色 · 自定义背景", "appearance")}
-      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.3")}
+      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.4")}
     </div>
     <p class="faint" style="text-align:center;font-size:9px;line-height:1.6">
       数据只属于你们两个人。没有公开主页，也不会给第三个人看。
@@ -2886,7 +2886,7 @@ function exportData() {
     {
       exportedAt: new Date().toISOString(),
       app: "羊子和橙子的日记",
-      version: "2.2.3",
+      version: "2.2.4",
       data: state,
     },
     null,

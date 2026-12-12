@@ -1436,6 +1436,64 @@ html.native-android {
   font-size: 11px;
 }
 
+.soft-gradient-hero,
+.record-detail-hero.soft-gradient-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  background:
+    radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.6), transparent 32%),
+    radial-gradient(circle at 90% 80%, rgba(255, 244, 224, 0.34), transparent 38%),
+    linear-gradient(
+      132deg,
+      rgba(86, 143, 158, 0.5),
+      rgba(172, 205, 193, 0.34) 52%,
+      rgba(235, 178, 145, 0.38)
+    );
+  box-shadow:
+    0 26px 58px -30px rgba(39, 55, 50, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(24px) saturate(132%);
+  -webkit-backdrop-filter: blur(24px) saturate(132%);
+  isolation: isolate;
+}
+
+.soft-gradient-hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.18),
+    transparent 42%,
+    rgba(255, 255, 255, 0.12)
+  );
+  content: "";
+  pointer-events: none;
+}
+
+.plan-hero {
+  color: #fff;
+  text-shadow: 0 1px 10px rgba(37, 60, 58, 0.16);
+}
+
+.relationship-hero,
+.wish-hero {
+  color: var(--text);
+}
+
+.relationship-hero {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.62), transparent 32%),
+    radial-gradient(circle at 88% 84%, rgba(198, 226, 214, 0.34), transparent 42%),
+    linear-gradient(
+      132deg,
+      rgba(238, 169, 153, 0.48),
+      rgba(242, 194, 174, 0.28) 52%,
+      rgba(163, 194, 180, 0.34)
+    );
+}
+
 .progress-track {
   height: 7px;
   overflow: hidden;
