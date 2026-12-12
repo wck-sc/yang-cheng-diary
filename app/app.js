@@ -1780,7 +1780,7 @@ function exportData() {
     {
       exportedAt: new Date().toISOString(),
       app: "羊子和橙子的日记",
-      version: "1.0.0-local",
+      version: "2.0.0",
       data: state,
     },
     null,
