@@ -102,21 +102,37 @@ const CoupleApi = (() => {
       const base = apiBase();
       if (!base) throw new Error("媒体服务尚未配置");
       const active = session();
-      const response = await fetch(`${base}/media`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${active?.token || ""}`,
-          "Content-Type": blob.type || "application/octet-stream",
-          "X-Media-Kind": kind,
-          "X-File-Name": encodeURIComponent(name || "media"),
-        },
-        body: blob,
-      });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 45000);
+      let response;
+      try {
+        response = await fetch(`${base}/media`, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${active?.token || ""}`,
+            "Content-Type": blob.type || "application/octet-stream",
+            "X-Media-Kind": kind,
+            "X-File-Name": encodeURIComponent(name || "media"),
+          },
+          body: blob,
+        });
+      } catch (error) {
+        if (error?.name === "AbortError") {
+          throw new Error("照片上传超时，本地照片已保留");
+        }
+        throw new Error("照片上传失败，本地照片已保留");
+      } finally {
+        clearTimeout(timeout);
+      }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(payload.message || "媒体上传失败");
       }
-      return payload;
+      return {
+        ...payload,
+        url: `${base}/media/${payload.id}`,
+      };
     },
   };
 })();

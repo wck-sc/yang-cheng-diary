@@ -27,6 +27,7 @@
     --shadow-float: 0 28px 68px -30px rgba(29, 38, 35, 0.42);
     --app-safe-top: env(safe-area-inset-top, 0px);
     --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --keyboard-inset: 0px;
     --sans: "Avenir Next", "SF Pro Text", "Noto Sans SC", "Microsoft YaHei", sans-serif;
     --serif: "Iowan Old Style", "Noto Serif SC", "Songti SC", serif;
     --number: "Avenir Next", "DIN Alternate", "SF Pro Display", system-ui, sans-serif;
@@ -34,6 +35,32 @@
 
   html {
     background: #dfe3df;
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  .screen::-webkit-scrollbar,
+  .sheet::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+
+  input,
+  textarea,
+  select {
+    scroll-margin-block: 140px 220px;
+  }
+
+  body.keyboard-open .screen {
+    padding-bottom: calc(190px + var(--keyboard-inset));
+  }
+
+  body.keyboard-open .liquid-dock {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 120px);
   }
 
   html.native-android {

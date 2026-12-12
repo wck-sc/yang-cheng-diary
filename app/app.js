@@ -473,20 +473,38 @@ async function mediaUrl(id) {
   return url;
 }
 
-function recordMediaMarkup(record, className = "", controls = false) {
-  if (record?.mediaUrl) {
-    if (record.mediaType === "video") {
-      return `<video class="${className}" src="${escapeHtml(record.mediaUrl)}"
-        ${controls ? "controls" : "autoplay muted loop"} playsinline preload="metadata"></video>`;
+function normalizedRemoteMediaUrl(value) {
+  const raw = String(value || "");
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, location.href);
+    if (parsed.hostname.endsWith(".workers.dev")) {
+      const apiBase = String(window.YANGCHENG_CONFIG?.apiBase || "").replace(/\/$/, "");
+      if (apiBase) return `${apiBase}${parsed.pathname}${parsed.search}`;
     }
-    return `<img class="${className}" src="${escapeHtml(record.mediaUrl)}" alt="" />`;
+  } catch {
+    return raw;
   }
+  return raw;
+}
+
+function recordMediaMarkup(record, className = "", controls = false) {
+  const remoteUrl = normalizedRemoteMediaUrl(record?.mediaUrl);
   if (record?.mediaId) {
     if (record.mediaType === "video") {
       return `<video class="${className}" data-media-id="${escapeHtml(record.mediaId)}"
+        data-fallback-src="${escapeHtml(remoteUrl)}"
         ${controls ? "controls" : "autoplay muted loop"} playsinline preload="metadata"></video>`;
     }
-    return `<img class="${className}" data-media-id="${escapeHtml(record.mediaId)}" alt="" />`;
+    return `<img class="${className}" data-media-id="${escapeHtml(record.mediaId)}"
+      data-fallback-src="${escapeHtml(remoteUrl)}" alt="" />`;
+  }
+  if (remoteUrl) {
+    if (record.mediaType === "video") {
+      return `<video class="${className}" src="${escapeHtml(remoteUrl)}"
+        ${controls ? "controls" : "autoplay muted loop"} playsinline preload="metadata"></video>`;
+    }
+    return `<img class="${className}" src="${escapeHtml(remoteUrl)}" alt="" />`;
   }
   if (record?.photo) {
     return `<img class="${className}" src="${escapeHtml(record.photo)}" alt="" />`;
@@ -497,7 +515,9 @@ function recordMediaMarkup(record, className = "", controls = false) {
 async function hydrateMediaElements() {
   const elements = document.querySelectorAll("[data-media-id]");
   for (const element of elements) {
-    const url = await mediaUrl(element.dataset.mediaId);
+    const url =
+      (await mediaUrl(element.dataset.mediaId)) ||
+      normalizedRemoteMediaUrl(element.dataset.fallbackSrc);
     if (!url) continue;
     if (element.hasAttribute("data-background-preview")) {
       element.style.backgroundImage = `url("${url}")`;
@@ -518,7 +538,8 @@ async function applyTheme() {
   );
   if (!state.settings.backgroundMediaId) {
     if (state.settings.backgroundUrl) {
-      backgroundPhoto.style.backgroundImage = `url("${state.settings.backgroundUrl}")`;
+      const imageUrl = normalizedRemoteMediaUrl(state.settings.backgroundUrl);
+      backgroundPhoto.style.backgroundImage = `url("${imageUrl}")`;
       backgroundPhoto.dataset.hasImage = "true";
       return;
     }
@@ -526,8 +547,9 @@ async function applyTheme() {
     backgroundPhoto.dataset.hasImage = "false";
     return;
   }
-  const url = await mediaUrl(state.settings.backgroundMediaId);
-  const imageUrl = state.settings.backgroundUrl || url;
+  const localUrl = await mediaUrl(state.settings.backgroundMediaId);
+  const imageUrl =
+    localUrl || normalizedRemoteMediaUrl(state.settings.backgroundUrl);
   backgroundPhoto.style.backgroundImage = imageUrl ? `url("${imageUrl}")` : "";
   backgroundPhoto.dataset.hasImage = imageUrl ? "true" : "false";
 }
@@ -1504,7 +1526,7 @@ function usView() {
       ${settingsRow("bell", "通知与提醒", "伴侣动态 · 免打扰", "notifications")}
       ${settingsRow("us", "隐私与数据", "应用锁 · 导出 · 解绑", "privacy")}
       ${settingsRow("palette", "主题与外观", "主题配色 · 自定义背景", "appearance")}
-      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.2")}
+      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.3")}
     </div>
     <p class="faint" style="text-align:center;font-size:9px;line-height:1.6">
       数据只属于你们两个人。没有公开主页，也不会给第三个人看。
@@ -1544,10 +1566,12 @@ function appearanceView() {
     <div class="glass-card form-card background-settings">
       <div class="background-preview ${state.settings.backgroundMediaId || state.settings.backgroundUrl ? "has-image" : ""}">
         <div class="background-preview-image" ${
-          state.settings.backgroundUrl
-            ? `style="background-image:url('${escapeHtml(state.settings.backgroundUrl)}')"`
-            : state.settings.backgroundMediaId
-              ? `data-media-id="${escapeHtml(state.settings.backgroundMediaId)}" data-background-preview`
+          state.settings.backgroundMediaId
+            ? `data-media-id="${escapeHtml(state.settings.backgroundMediaId)}"
+              data-fallback-src="${escapeHtml(normalizedRemoteMediaUrl(state.settings.backgroundUrl))}"
+              data-background-preview`
+            : state.settings.backgroundUrl
+              ? `style="background-image:url('${escapeHtml(normalizedRemoteMediaUrl(state.settings.backgroundUrl))}')"`
               : ""
         }></div>
         <div class="background-preview-copy">
@@ -1825,6 +1849,12 @@ function applySessionUser(user) {
 
 function applyRemoteSpace(space) {
   if (!space) return;
+  const localAppearance = {
+    theme: state.settings.theme,
+    backgroundMediaId: state.settings.backgroundMediaId,
+    backgroundUrl: state.settings.backgroundUrl,
+    backgroundBlur: state.settings.backgroundBlur,
+  };
   state.profile.spaceId = String(space.id || state.profile.spaceId || "");
   state.profile.inviteCode = String(space.inviteCode || state.profile.inviteCode || "");
   if (space.state && typeof space.state === "object") {
@@ -1833,7 +1863,11 @@ function applyRemoteSpace(space) {
       ...space.state,
       profile: { ...state.profile, ...(space.state.profile || {}) },
       period: { ...state.period, ...(space.state.period || {}) },
-      settings: { ...state.settings, ...(space.state.settings || {}) },
+      settings: {
+        ...state.settings,
+        ...(space.state.settings || {}),
+        ...localAppearance,
+      },
     };
   }
 }
@@ -2234,6 +2268,7 @@ document.addEventListener("click", (event) => {
       saveState();
       applyTheme();
       render();
+      showToast("页面风格已保存");
       break;
     case "remove-photo":
       ui.photoMedia = null;
@@ -2521,11 +2556,32 @@ backgroundPicker.addEventListener("change", async () => {
     state.settings.backgroundUrl = media.remoteUrl || "";
     saveState();
     render();
-    showToast("自定义背景已应用");
+    showToast("背景照片已保存并应用");
   } catch {
     showToast("背景照片读取失败，请重试");
   }
 });
+
+function syncKeyboardState() {
+  const active = document.activeElement;
+  const editing = ["INPUT", "TEXTAREA", "SELECT"].includes(active?.tagName);
+  document.body.classList.toggle("keyboard-open", editing);
+}
+
+document.addEventListener("focusin", (event) => {
+  if (!["INPUT", "TEXTAREA", "SELECT"].includes(event.target?.tagName)) return;
+  syncKeyboardState();
+  setTimeout(() => {
+    event.target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 280);
+});
+
+document.addEventListener("focusout", () => {
+  setTimeout(syncKeyboardState, 120);
+});
+
+window.visualViewport?.addEventListener("resize", syncKeyboardState);
+window.visualViewport?.addEventListener("scroll", syncKeyboardState);
 
 document.addEventListener("submit", async (event) => {
   const form = event.target;
@@ -2830,7 +2886,7 @@ function exportData() {
     {
       exportedAt: new Date().toISOString(),
       app: "羊子和橙子的日记",
-      version: "2.2.2",
+      version: "2.2.3",
       data: state,
     },
     null,
@@ -2873,6 +2929,8 @@ if (
 ) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
+
+navigator.storage?.persist?.().catch(() => {});
 
 let dockResizeFrame = 0;
 window.addEventListener("resize", () => {

@@ -21,6 +21,7 @@
   --shadow-float: 0 24px 48px -18px rgba(20, 28, 31, 0.3);
   --app-safe-top: env(safe-area-inset-top, 0px);
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --keyboard-inset: 0px;
   --sans: "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --serif: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
   --number: "Roboto", "DIN Alternate", system-ui, sans-serif;
@@ -39,10 +40,36 @@ body {
   color: var(--text);
   font-family: var(--sans);
   -webkit-tap-highlight-color: transparent;
+  scrollbar-width: none;
 }
 
 body {
   overflow-x: hidden;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.screen::-webkit-scrollbar,
+.sheet::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+input,
+textarea,
+select {
+  scroll-margin-block: 140px 220px;
+}
+
+body.keyboard-open .screen {
+  padding-bottom: calc(190px + var(--keyboard-inset));
+}
+
+body.keyboard-open .liquid-dock {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 120px);
 }
 
 button,

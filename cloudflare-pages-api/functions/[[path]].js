@@ -23,7 +23,9 @@ export async function onRequest(context) {
 
   const upstream = await fetch(target, init);
   const responseHeaders = new Headers(upstream.headers);
-  responseHeaders.set("Cache-Control", "no-store");
+  if (!incoming.pathname.startsWith("/media/")) {
+    responseHeaders.set("Cache-Control", "no-store");
+  }
 
   return new Response(upstream.body, {
     status: upstream.status,
