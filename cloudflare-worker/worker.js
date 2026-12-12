@@ -240,6 +240,21 @@ async function handle(request, env) {
     }, 200, env);
   }
 
+  if (request.method === "GET" && path.startsWith("/media/")) {
+    const id = path.slice("/media/".length);
+    const row = await env.DB.prepare("SELECT * FROM media WHERE id = ?").bind(id).first();
+    if (!row) return fail("媒体不存在", 404, env);
+    const data = await env.MEDIA.get(id, "arrayBuffer");
+    if (!data) return fail("媒体不存在", 404, env);
+    return new Response(data, {
+      headers: {
+        ...cors(env),
+        "Content-Type": row.mime_type,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
+
   const user = await authenticatedUser(request, env);
   if (!user) return fail("请先完成手机号验证", 401, env);
 
@@ -328,21 +343,6 @@ async function handle(request, env) {
       "INSERT INTO media (id, space_id, user_id, mime_type, created_at) VALUES (?, ?, ?, ?, ?)",
     ).bind(id, space.id, user.id, mimeType, nowIso()).run();
     return json({ id, url: `${url.origin}/media/${id}` }, 201, env);
-  }
-
-  if (request.method === "GET" && path.startsWith("/media/")) {
-    const id = path.slice("/media/".length);
-    const row = await env.DB.prepare("SELECT * FROM media WHERE id = ?").bind(id).first();
-    if (!row) return fail("媒体不存在", 404, env);
-    const data = await env.MEDIA.get(id, "arrayBuffer");
-    if (!data) return fail("媒体不存在", 404, env);
-    return new Response(data, {
-      headers: {
-        ...cors(env),
-        "Content-Type": row.mime_type,
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
-    });
   }
 
   return fail("接口不存在", 404, env);
