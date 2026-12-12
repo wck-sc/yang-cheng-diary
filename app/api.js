@@ -28,7 +28,7 @@ const CoupleApi = (() => {
     }
     const active = session();
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeout = setTimeout(() => controller.abort(), 15000);
     let response;
     try {
       response = await fetch(`${base}${path}`, {

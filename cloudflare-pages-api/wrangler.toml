@@ -1,0 +1,6 @@
+name = "yang-cheng-diary-api"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-12"
+
+[vars]
+WORKER_ORIGIN = "https://yang-cheng-diary-api.3119167874.workers.dev"

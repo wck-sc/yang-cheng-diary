@@ -1,4 +1,4 @@
-const CACHE = "yang-cheng-diary-v6";
+const CACHE = "yang-cheng-diary-v7";
 const FILES = [
   "./",
   "./index.html",

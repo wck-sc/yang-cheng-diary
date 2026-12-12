@@ -1504,7 +1504,7 @@ function usView() {
       ${settingsRow("bell", "通知与提醒", "伴侣动态 · 免打扰", "notifications")}
       ${settingsRow("us", "隐私与数据", "应用锁 · 导出 · 解绑", "privacy")}
       ${settingsRow("palette", "主题与外观", "主题配色 · 自定义背景", "appearance")}
-      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.1")}
+      ${settingsRow("question", "帮助与反馈", "常见问题 · 使用说明", "toast", "羊橙日记 2.2.2")}
     </div>
     <p class="faint" style="text-align:center;font-size:9px;line-height:1.6">
       数据只属于你们两个人。没有公开主页，也不会给第三个人看。
@@ -2830,7 +2830,7 @@ function exportData() {
     {
       exportedAt: new Date().toISOString(),
       app: "羊子和橙子的日记",
-      version: "2.2.1",
+      version: "2.2.2",
       data: state,
     },
     null,
